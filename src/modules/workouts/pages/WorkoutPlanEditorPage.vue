@@ -114,15 +114,15 @@ function removeItem(index: number): void {
   items.value = items.value.filter((_, idx) => idx !== index)
 }
 
-function parseOptionalInt(raw: string): number | null {
-  const trimmed = raw.trim()
+function parseOptionalInt(raw: string | number | null | undefined): number | null {
+  const trimmed = String(raw ?? '').trim()
   if (!trimmed) return null
   const num = Number(trimmed)
   return Number.isInteger(num) ? num : NaN
 }
 
-function parseOptionalDecimal(raw: string): number | null {
-  const trimmed = raw.trim()
+function parseOptionalDecimal(raw: string | number | null | undefined): number | null {
+  const trimmed = String(raw ?? '').trim()
   if (!trimmed) return null
   const num = Number(trimmed)
   return Number.isFinite(num) ? num : NaN

@@ -147,8 +147,9 @@ function handleSubmit(): void {
   }
 
   let defaultDuration: number | null = null
-  if (form.defaultDurationSeconds.trim() !== '') {
-    const parsed = Number(form.defaultDurationSeconds)
+  const rawDuration = String(form.defaultDurationSeconds ?? '').trim()
+  if (rawDuration !== '') {
+    const parsed = Number(rawDuration)
     if (!Number.isInteger(parsed) || parsed < 0) {
       validationError.value = 'Durasi bawaan harus berupa angka bulat 0 atau lebih.'
       return
