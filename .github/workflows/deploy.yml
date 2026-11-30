@@ -22,6 +22,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Setup Pages
+        id: pages
         uses: actions/configure-pages@v6
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -44,11 +45,14 @@ jobs:
           fi
       - name: Resolve base path
         run: |
-          if [ -n "$VITE_BASE_PATH_INPUT" ]; then
-            echo "VITE_BASE_PATH=$VITE_BASE_PATH_INPUT" >> "$GITHUB_ENV"
+          raw="${VITE_BASE_PATH_INPUT:-${{ steps.pages.outputs.base_path }}}"
+          if [ -z "$raw" ] || [ "$raw" = "/" ]; then
+            resolved="/"
           else
-            echo "VITE_BASE_PATH=/${{ github.event.repository.name }}/" >> "$GITHUB_ENV"
+            resolved="/${raw#/}"
+            resolved="${resolved%/}/"
           fi
+          echo "VITE_BASE_PATH=$resolved" >> "$GITHUB_ENV"
       - name: Install dependencies
         run: npm ci
       - name: Type check
