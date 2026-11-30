@@ -67,8 +67,32 @@ export const router = createRouter({
     {
       path: '/workout',
       name: 'workout',
-      component: () => import('@/views/PlaceholderView.vue'),
+      component: () => import('@/modules/workouts/pages/WorkoutDashboardPage.vue'),
       meta: { title: 'Workout' }
+    },
+    {
+      path: '/workout/exercises',
+      name: 'workout-exercises',
+      component: () => import('@/modules/workouts/pages/ExerciseLibraryPage.vue'),
+      meta: { title: 'Pustaka Gerakan' }
+    },
+    {
+      path: '/workout/plans/new',
+      name: 'workout-plan-create',
+      component: () => import('@/modules/workouts/pages/WorkoutPlanEditorPage.vue'),
+      meta: { title: 'Buat Program Latihan' }
+    },
+    {
+      path: '/workout/plans/:id',
+      name: 'workout-plan-detail',
+      component: () => import('@/modules/workouts/pages/WorkoutPlanDetailPage.vue'),
+      meta: { title: 'Detail Program Latihan' }
+    },
+    {
+      path: '/workout/plans/:id/edit',
+      name: 'workout-plan-edit',
+      component: () => import('@/modules/workouts/pages/WorkoutPlanEditorPage.vue'),
+      meta: { title: 'Ubah Program Latihan' }
     },
     {
       path: '/settings',
