@@ -13,9 +13,10 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    environment: github-pages
     env:
-      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
       VITE_BASE_PATH_INPUT: ${{ vars.VITE_BASE_PATH }}
     steps:
       - name: Checkout
@@ -30,12 +31,14 @@ jobs:
       - name: Validate environment variables
         run: |
           missing=0
-          for name in VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY; do
-            if [ -z "${!name}" ]; then
-              echo "::error::Variable repository '$name' belum diisi. Isi di Settings > Secrets and variables > Actions > Variables."
-              missing=1
-            fi
-          done
+          if [ -z "$VITE_SUPABASE_URL" ]; then
+            echo "::error::VITE_SUPABASE_URL belum terbaca. Isi di Repository Variables atau Environment 'github-pages' Variables (pastikan ejaan persis)."
+            missing=1
+          fi
+          if [ -z "$VITE_SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "::error::VITE_SUPABASE_PUBLISHABLE_KEY belum terbaca. Isi di Repository Variables atau Environment 'github-pages' Variables (pastikan ejaan persis)."
+            missing=1
+          fi
           if [ "$missing" -ne 0 ]; then
             exit 1
           fi
