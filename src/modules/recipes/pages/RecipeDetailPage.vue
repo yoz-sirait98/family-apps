@@ -501,8 +501,12 @@ async function handleConfirmDelete(): Promise<void> {
           Bahan siap: <strong>{{ checkedIngredientIds.size }}/{{ recipe.ingredients.length }}</strong>
           · Langkah selesai: <strong>{{ checkedStepIds.size }}/{{ recipe.steps.length }}</strong>
         </span>
-        <button type="button" class="text-link" @click="resetCookingChecks">
-          <RotateCcw :size="16" aria-hidden="true" />
+        <button
+          type="button"
+          class="btn-app btn-app--ghost btn-app--sm"
+          @click="resetCookingChecks"
+        >
+          <RotateCcw :size="15" aria-hidden="true" />
           <span>Bersihkan tanda</span>
         </button>
       </div>
@@ -584,8 +588,13 @@ async function handleConfirmDelete(): Promise<void> {
               <span>
                 Takaran ditampilkan {{ formatKitchenNumber(scaleFactor) }}x dari resep asli.
               </span>
-              <button type="button" class="text-link recipe-detail__reset-scale" @click="resetScale">
-                Kembalikan takaran asli
+              <button
+                type="button"
+                class="btn-app btn-app--ghost btn-app--sm recipe-detail__reset-scale"
+                @click="resetScale"
+              >
+                <RotateCcw :size="15" aria-hidden="true" />
+                <span>Kembalikan takaran asli</span>
               </button>
             </div>
           </div>
@@ -799,11 +808,11 @@ async function handleConfirmDelete(): Promise<void> {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   font-size: var(--text-sm);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  background: var(--color-primary-soft);
+  border: 1px solid var(--color-primary);
   border-radius: var(--radius-md);
 }
 

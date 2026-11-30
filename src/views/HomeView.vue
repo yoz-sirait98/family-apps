@@ -1,6 +1,25 @@
 <script setup lang="ts">
-import { ArrowRight, Lock } from 'lucide-vue-next'
+import { computed, onMounted } from 'vue'
+import { ArrowRight, Lock, Refrigerator, Sparkles } from 'lucide-vue-next'
 import { modules } from '@/config/modules'
+import { useHouseholdStore } from '@/modules/household/stores/household'
+import { usePantryStore } from '@/modules/pantry/stores/pantry'
+
+const householdStore = useHouseholdStore()
+const pantryStore = usePantryStore()
+
+onMounted(() => {
+  if (householdStore.family?.id && !pantryStore.loaded && !pantryStore.loading) {
+    void pantryStore.loadAvailable()
+  }
+})
+
+const urgentPreviewNames = computed(() =>
+  pantryStore.urgentItems
+    .slice(0, 3)
+    .map((item) => item.name)
+    .join(', ')
+)
 </script>
 
 <template>
@@ -21,6 +40,31 @@ import { modules } from '@/config/modules'
       </div>
     </aside>
   </div>
+
+  <aside
+    v-if="pantryStore.urgentItems.length > 0"
+    class="pantry-alert"
+    aria-label="Pengingat stok kulkas"
+  >
+    <span class="pantry-alert__icon" aria-hidden="true">
+      <Refrigerator :size="20" aria-hidden="true" />
+    </span>
+    <div class="pantry-alert__body">
+      <strong>{{ pantryStore.urgentItems.length }} bahan di kulkas perlu segera dipakai</strong>
+      <p>
+        {{ urgentPreviewNames }}<template v-if="pantryStore.urgentItems.length > 3"> dan lainnya</template>.
+      </p>
+    </div>
+    <div class="pantry-alert__actions">
+      <RouterLink :to="{ name: 'recipes-pantry' }" class="btn-app btn-app--ghost">
+        Cek Kulkas
+      </RouterLink>
+      <RouterLink :to="{ name: 'recipes-ai' }" class="btn-app btn-app--primary">
+        <Sparkles :size="16" aria-hidden="true" />
+        <span>Ide Resep AI</span>
+      </RouterLink>
+    </div>
+  </aside>
 
   <section class="modules" aria-labelledby="modules-heading">
     <div class="section-heading">
@@ -106,6 +150,46 @@ import { modules } from '@/config/modules'
   margin-top: 2px;
   font-size: var(--text-sm);
   color: var(--color-text-muted);
+}
+
+.pantry-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+  padding: var(--space-4);
+  background: var(--tone-butter);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.pantry-alert__icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 2.5rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--color-warning-icon);
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+}
+
+.pantry-alert__body {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.pantry-alert__body p {
+  margin-top: 2px;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.pantry-alert__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .section-heading {

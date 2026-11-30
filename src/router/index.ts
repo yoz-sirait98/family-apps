@@ -41,6 +41,18 @@ export const router = createRouter({
       meta: { title: 'Tambah Resep' }
     },
     {
+      path: '/recipes/pantry',
+      name: 'recipes-pantry',
+      component: () => import('@/modules/pantry/pages/PantryPage.vue'),
+      meta: { title: 'Kulkas & Stok' }
+    },
+    {
+      path: '/recipes/ai',
+      name: 'recipes-ai',
+      component: () => import('@/modules/recipes/pages/RecipeAiPage.vue'),
+      meta: { title: 'AI Masak' }
+    },
+    {
       path: '/recipes/:id',
       name: 'recipe-detail',
       component: () => import('@/modules/recipes/pages/RecipeDetailPage.vue'),

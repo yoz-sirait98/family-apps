@@ -250,6 +250,36 @@ input[type='color'] {
   transform: translateY(1px);
 }
 
+/* Varian tombol sekunder lembut untuk aksi sisipan seperti tambah kategori cepat */
+.btn-app--soft {
+  color: var(--color-primary-strong);
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+}
+
+.btn-app--soft:hover:not(:disabled):not([aria-disabled='true']) {
+  color: var(--color-on-primary);
+  background: var(--color-primary-strong);
+  border-color: var(--color-primary-strong);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
+}
+
+.btn-app--soft:active:not(:disabled):not([aria-disabled='true']) {
+  color: var(--color-on-primary);
+  background: var(--color-primary-active);
+  border-color: var(--color-primary-active);
+  box-shadow: none;
+  transform: translateY(1px);
+}
+
+/* Ukuran tombol kompak untuk bilah status dan panel bantu dengan target sentuh tetap >= 44px */
+.btn-app--sm {
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-xs);
+}
+
 /* Status nonaktif dibedakan lewat batas putus-putus, latar redup, dan kursor, bukan warna saja */
 .btn-app:disabled,
 .btn-app[aria-disabled='true'] {
@@ -395,26 +425,34 @@ textarea.field-input {
   border-color: var(--color-border-strong);
 }
 
-/* Tautan teks dengan target sentuh >= 44px */
+/* Tautan teks dengan target sentuh >= 44px, termasuk reset tampilan bawaan saat dipakai pada elemen button */
 .text-link {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
   min-height: var(--touch-target);
-  font-size: var(--text-sm);
-  font-weight: 700;
+  padding: 0;
+  font: 700 var(--text-sm) / 1.2 var(--font-body);
   color: var(--color-primary-strong);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
 }
 
-.text-link:hover {
+.text-link:hover:not(:disabled) {
   color: var(--color-primary-active);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-.text-link:active {
+.text-link:active:not(:disabled) {
   color: var(--color-primary-active);
   transform: translateY(1px);
+}
+
+.text-link:disabled {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
 }
 
 /* Gerak mengikuti preferensi sistem pengguna */

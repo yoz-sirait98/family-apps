@@ -2,12 +2,14 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, ChefHat } from 'lucide-vue-next'
+import AiDraftBanner from '@/components/common/AiDraftBanner.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import RecipeForm from '@/modules/recipes/components/RecipeForm.vue'
 import { useToast } from '@/composables/useToast'
 import { useHouseholdStore } from '@/modules/household/stores/household'
+import { consumePendingAiRecipeDraft } from '@/modules/recipes/services/recipeAiService'
 import { useRecipesStore } from '@/modules/recipes/stores/recipes'
 import type { RecipeDetail, SaveRecipeWithMediaInput } from '@/modules/recipes/types/recipe'
 
@@ -25,6 +27,8 @@ const editingRecipeId = computed(() => {
 const isEditMode = computed(() => editingRecipeId.value !== null)
 
 const initialRecipe = ref<RecipeDetail | null>(null)
+const isAiDraft = ref(false)
+const aiRemainingToday = ref<number | null>(null)
 const loading = ref(false)
 const loadError = ref<string | null>(null)
 const saving = ref(false)
@@ -38,9 +42,20 @@ async function loadEditorData(): Promise<void> {
     }
 
     if (editingRecipeId.value) {
+      isAiDraft.value = false
+      aiRemainingToday.value = null
       initialRecipe.value = await recipesStore.fetchRecipeDetail(editingRecipeId.value)
     } else {
-      initialRecipe.value = null
+      const pending = consumePendingAiRecipeDraft()
+      if (pending) {
+        isAiDraft.value = true
+        aiRemainingToday.value = pending.remainingToday
+        initialRecipe.value = pending.recipe
+      } else {
+        isAiDraft.value = false
+        aiRemainingToday.value = null
+        initialRecipe.value = null
+      }
     }
   } catch (err) {
     loadError.value = err instanceof Error ? err.message : 'Gagal menyiapkan formulir resep.'
@@ -127,6 +142,13 @@ function handleCancel(): void {
       </p>
     </header>
 
+    <AiDraftBanner
+      v-if="isAiDraft && !loading && !loadError"
+      title="Draf resep dari AI siap ditinjau"
+      message="Periksa nama bahan, takaran, dan langkah memasak terlebih dahulu sebelum menyimpan ke koleksi resep."
+      :remaining-today="aiRemainingToday"
+    />
+
     <LoadingState v-if="loading" message="Menyiapkan formulir resep" />
 
     <ErrorState
@@ -150,7 +172,7 @@ function handleCancel(): void {
 
     <RecipeForm
       v-else
-      :key="editingRecipeId ?? 'create'"
+      :key="editingRecipeId ?? (isAiDraft ? 'create-ai' : 'create')"
       :initial-recipe="initialRecipe"
       :categories="recipesStore.categories"
       :existing-cover-url="existingCoverUrl"

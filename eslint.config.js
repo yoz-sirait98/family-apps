@@ -62,5 +62,18 @@ export default tseslint.config(
   {
     files: ['**/*.js', 'vite.config.ts', 'vitest.config.ts'],
     languageOptions: { globals: { process: 'readonly' } }
+  },
+  {
+    files: ['supabase/functions/**/*.ts'],
+    languageOptions: {
+      globals: {
+        Deno: 'readonly',
+        Request: 'readonly',
+        Response: 'readonly',
+        Headers: 'readonly',
+        fetch: 'readonly',
+        AbortSignal: 'readonly'
+      }
+    }
   }
 )

@@ -6,6 +6,7 @@ import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import RecipeCard from '@/modules/recipes/components/RecipeCard.vue'
 import RecipeCategoryManager from '@/modules/recipes/components/RecipeCategoryManager.vue'
+import KitchenSubNav from '@/modules/recipes/components/KitchenSubNav.vue'
 import { useToast } from '@/composables/useToast'
 import { useHouseholdStore } from '@/modules/household/stores/household'
 import { filterAndSortRecipes } from '@/modules/recipes/services/recipeService'
@@ -96,19 +97,6 @@ const filteredRecipes = computed(() =>
   })
 )
 
-const featuredRecipe = computed<RecipeSummary | null>(() => {
-  if (hasActiveFilter.value || recipesStore.recipes.length < 2) {
-    return null
-  }
-  return recipesStore.recipes.find((item) => item.isFavorite) ?? recipesStore.recipes[0] ?? null
-})
-
-const collectionRecipes = computed<RecipeSummary[]>(() => {
-  const spotlight = featuredRecipe.value
-  if (!spotlight) return filteredRecipes.value
-  return filteredRecipes.value.filter((item) => item.id !== spotlight.id)
-})
-
 function selectAllCategories(): void {
   categoryFilter.value = 'all'
   favoritesOnly.value = false
@@ -148,6 +136,8 @@ async function handleToggleFavorite(recipe: RecipeSummary): Promise<void> {
 
 <template>
   <div class="recipes-page">
+    <KitchenSubNav />
+
     <header class="recipes-hero">
       <div class="recipes-hero__text">
         <h1>Koleksi Resep</h1>
@@ -216,23 +206,6 @@ async function handleToggleFavorite(recipe: RecipeSummary): Promise<void> {
     </EmptyState>
 
     <template v-else-if="recipesStore.recipes.length > 0">
-      <!-- Sorotan pilihan dapur memecah keseragaman daftar saat pengguna belum memfilter pencarian -->
-      <section
-        v-if="featuredRecipe"
-        class="recipes-spotlight"
-        aria-labelledby="featured-recipe-heading"
-      >
-        <h2 id="featured-recipe-heading" class="sr-only">Sorotan resep keluarga</h2>
-        <RecipeCard
-          :recipe="featuredRecipe"
-          :category-name="recipesStore.categoryNameOf(featuredRecipe.categoryId)"
-          :cover-url="recipesStore.getCoverUrl(featuredRecipe.coverImagePath)"
-          featured
-          :toggling-favorite="togglingFavoriteId === featuredRecipe.id"
-          @toggle-favorite="handleToggleFavorite"
-        />
-      </section>
-
       <section class="recipes-browser" aria-labelledby="collection-heading">
         <div class="card-surface recipes-toolbar">
           <div class="recipes-toolbar__top">
@@ -354,8 +327,8 @@ async function handleToggleFavorite(recipe: RecipeSummary): Promise<void> {
           </button>
         </EmptyState>
 
-        <ul v-else-if="collectionRecipes.length > 0" class="recipes-grid">
-          <li v-for="recipe in collectionRecipes" :key="recipe.id" class="recipes-grid__cell">
+        <ul v-else class="recipes-grid">
+          <li v-for="recipe in filteredRecipes" :key="recipe.id" class="recipes-grid__cell">
             <RecipeCard
               :recipe="recipe"
               :category-name="recipesStore.categoryNameOf(recipe.categoryId)"

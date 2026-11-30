@@ -10,11 +10,9 @@ const props = withDefaults(
     recipe: RecipeSummary
     categoryName: string | null
     coverUrl: string | null
-    featured?: boolean
     togglingFavorite?: boolean
   }>(),
   {
-    featured: false,
     togglingFavorite: false
   }
 )
@@ -29,7 +27,7 @@ const difficultyLabel = computed(() => RECIPE_DIFFICULTY_LABELS[props.recipe.dif
 const ingredientPreviewText = computed<string | null>(() => {
   const names = props.recipe.ingredientNames
   if (names.length === 0) return null
-  const limit = props.featured ? 4 : 3
+  const limit = 3
   const shown = names.slice(0, limit).join(', ')
   const remaining = names.length - limit
   return remaining > 0 ? `${shown}, +${remaining} lainnya` : shown
@@ -44,7 +42,7 @@ function formatDuration(minutes: number): string {
 </script>
 
 <template>
-  <article class="recipe-card" :class="{ 'recipe-card--featured': featured }">
+  <article class="recipe-card" :class="{ 'recipe-card--favorite': recipe.isFavorite }">
     <div class="recipe-card__media">
       <img
         v-if="coverUrl"
@@ -58,7 +56,7 @@ function formatDuration(minutes: number): string {
       />
       <div v-else class="recipe-card__placeholder" aria-hidden="true">
         <!-- Topi koki menjadi penanda identitas modul resep saat foto masakan belum diunggah -->
-        <ChefHat :size="featured ? 34 : 26" aria-hidden="true" />
+        <ChefHat :size="28" aria-hidden="true" />
         <span>Belum ada foto</span>
       </div>
 
@@ -78,7 +76,7 @@ function formatDuration(minutes: number): string {
 
     <div class="recipe-card__body">
       <div class="recipe-card__badges">
-        <span v-if="featured" class="status-pill">Pilihan dapur</span>
+        <span v-if="recipe.isFavorite" class="status-pill">Favorit</span>
         <span v-if="categoryName" class="status-pill status-pill--muted">{{ categoryName }}</span>
         <span class="recipe-card__difficulty">{{ difficultyLabel }}</span>
       </div>
@@ -125,11 +123,13 @@ function formatDuration(minutes: number): string {
 </template>
 
 <style scoped>
-/* Kartu resep memakai sudut lg dan permukaan putih/peach untuk memisahkan tiap masakan secara utuh */
+/* Kartu resep memakai lebar kolom dan rasio media seragam sesuai permintaan pemilik produk */
 .recipe-card {
   position: relative;
   display: flex;
   flex-direction: column;
+  width: 100%;
+  height: 100%;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -140,8 +140,8 @@ function formatDuration(minutes: number): string {
     transform var(--duration-fast);
 }
 
-/* Kartu pilihan dapur memakai permukaan peach lembut dan tata letak melebar agar ritme halaman tidak seragam */
-.recipe-card--featured {
+/* Resep favorit dibedakan lewat permukaan peach hangat tanpa mengubah ukuran bingkai gambar */
+.recipe-card--favorite {
   background: var(--tone-peach);
   border-color: var(--color-border-strong);
 }
@@ -157,19 +157,34 @@ function formatDuration(minutes: number): string {
   transform: translateY(1px);
 }
 
+/* Bingkai 16:10 dikunci dengan posisi absolut pada anak agar foto potret maupun lanskap tampil sama rata */
 .recipe-card__media {
   position: relative;
+  flex: none;
   width: 100%;
   aspect-ratio: 16 / 10;
+  overflow: hidden;
   background: var(--tone-peach);
   border-bottom: 1px solid var(--color-border);
 }
 
-.recipe-card__img {
+.recipe-card__img,
+.recipe-card__placeholder {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+}
+
+.recipe-card__img {
   display: block;
+  object-fit: cover;
+  object-position: center;
+  transition: transform var(--duration-fast);
+}
+
+.recipe-card:has(.recipe-card__link:hover) .recipe-card__img {
+  transform: scale(1.02);
 }
 
 .recipe-card__placeholder {
@@ -178,8 +193,6 @@ function formatDuration(minutes: number): string {
   align-items: center;
   justify-content: center;
   gap: var(--space-1);
-  width: 100%;
-  height: 100%;
   font-size: var(--text-xs);
   font-weight: 700;
   color: var(--color-text-muted);
@@ -251,10 +264,6 @@ function formatDuration(minutes: number): string {
   overflow-wrap: anywhere;
 }
 
-.recipe-card--featured .recipe-card__title {
-  font-size: var(--text-xl);
-}
-
 .recipe-card__link::after {
   content: '';
   position: absolute;
@@ -314,26 +323,5 @@ function formatDuration(minutes: number): string {
   align-items: center;
   gap: var(--space-1);
   margin: 0;
-}
-
-@media (min-width: 640px) {
-  .recipe-card--featured {
-    flex-direction: row;
-    align-items: stretch;
-  }
-
-  .recipe-card--featured .recipe-card__media {
-    flex: 0 0 44%;
-    max-width: 24rem;
-    aspect-ratio: auto;
-    min-height: 14rem;
-    border-right: 1px solid var(--color-border);
-    border-bottom: 0;
-  }
-
-  .recipe-card--featured .recipe-card__body {
-    padding: var(--space-6);
-    justify-content: center;
-  }
 }
 </style>

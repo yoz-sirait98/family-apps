@@ -382,7 +382,7 @@ function submitQuickCategory(): void {
 
 function buildPayload(): SaveRecipeInput {
   return {
-    recipeId: props.initialRecipe?.id ?? null,
+    recipeId: props.initialRecipe?.id?.trim() || null,
     categoryId: form.categoryId || null,
     title: form.title,
     description: form.description,
@@ -464,7 +464,7 @@ function handleSubmit(): void {
           <button
             v-if="!showQuickCategory"
             type="button"
-            class="text-link recipe-form__quick-cat-toggle"
+            class="btn-app btn-app--soft btn-app--sm recipe-form__quick-cat-toggle"
             :disabled="busy"
             @click="showQuickCategory = true"
           >
@@ -1033,6 +1033,7 @@ function handleSubmit(): void {
 
 .recipe-form__quick-cat-toggle {
   align-self: flex-start;
+  margin-top: var(--space-1);
 }
 
 .recipe-form__quick-cat-box,
