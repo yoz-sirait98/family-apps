@@ -31,8 +31,26 @@ export const router = createRouter({
     {
       path: '/recipes',
       name: 'recipes',
-      component: () => import('@/views/PlaceholderView.vue'),
+      component: () => import('@/modules/recipes/pages/RecipesDashboardPage.vue'),
       meta: { title: 'Resep' }
+    },
+    {
+      path: '/recipes/new',
+      name: 'recipe-create',
+      component: () => import('@/modules/recipes/pages/RecipeEditorPage.vue'),
+      meta: { title: 'Tambah Resep' }
+    },
+    {
+      path: '/recipes/:id',
+      name: 'recipe-detail',
+      component: () => import('@/modules/recipes/pages/RecipeDetailPage.vue'),
+      meta: { title: 'Detail Resep' }
+    },
+    {
+      path: '/recipes/:id/edit',
+      name: 'recipe-edit',
+      component: () => import('@/modules/recipes/pages/RecipeEditorPage.vue'),
+      meta: { title: 'Ubah Resep' }
     },
     {
       path: '/workout',

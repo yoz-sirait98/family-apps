@@ -1,6 +1,6 @@
 # ADR-0004: Penyimpanan atomik via RPC SECURITY INVOKER
 
-Status: Proposed (menunggu persetujuan pemilik produk) · Implementasi: migration 003 (resep), 004 (workout plan)
+Status: Accepted (keputusan pemilik produk) · Implementasi: migration 003 (resep, APPLIED), 004 (workout plan)
 
 ## Konteks
 Resep = induk + ingredients + steps; workout plan = induk + items. supabase-js tidak punya transaksi multi-statement, sehingga penyimpanan bertahap bisa meninggalkan data setengah jadi. Audit D7.

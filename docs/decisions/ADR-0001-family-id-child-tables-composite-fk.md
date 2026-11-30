@@ -1,6 +1,6 @@
 # ADR-0001: family_id di tabel anak + composite FK
 
-Status: Accepted (keputusan pemilik produk) · Implementasi: migration 002 (DRAFT)
+Status: Accepted (keputusan pemilik produk) · Implementasi: migration 002 (APPLIED)
 
 ## Konteks
 Migration 001 hanya memakai FK ke `id`. RLS `with check` hanya memeriksa `family_id` pada baris yang ditulis, bukan baris yang dirujuk, sehingga `recipes.category_id`, `workout_plan_items.exercise_id`, `workout_sessions.member_id`, dst. bisa menunjuk data family lain. Tabel anak (ingredients, steps, plan items, session items) tidak punya `family_id`, sehingga RLS memakai subquery ke induk. Audit D1, D11.

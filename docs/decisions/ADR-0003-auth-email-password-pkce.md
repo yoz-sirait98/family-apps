@@ -1,6 +1,6 @@
 # ADR-0003: Autentikasi email+password, PKCE, sign-up publik dimatikan, hash router
 
-Status: Proposed (menunggu persetujuan pemilik produk)
+Status: Accepted (keputusan pemilik produk) · Implementasi: Fase 1
 
 ## Konteks
 Aplikasi privat dengan satu akun owner. `createWebHashHistory` dipakai (GitHub Pages), sementara flow `implicit` Supabase menaruh token di hash URL dan bentrok dengan router. Policy `families` mengizinkan insert oleh user terautentikasi mana pun; jika sign-up publik aktif, siapa pun dengan publishable key dapat membuat akun. Audit D2, T1, T9.

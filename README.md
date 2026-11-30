@@ -10,23 +10,30 @@ Aplikasi web privat berbentuk PWA untuk membantu pengelolaan aktivitas rumah tan
 - Browser hanya memakai Supabase Publishable Key melalui repository dan service layer.
 - Perubahan skema database dikelola lewat file SQL berurutan di `supabase/migrations/` dan dijalankan manual melalui Supabase Dashboard SQL Editor tanpa ketergantungan pada Supabase CLI.
 
-## Status Implementasi (Fase 1)
+## Status Implementasi (Fase 2)
 
 Fitur yang sudah aktif pada tahap ini:
 - Autentikasi pemilik menggunakan email dan kata sandi dengan alur PKCE (`/#/login`).
 - Penyiapan awal profil keluarga beserta anggota pertama saat pertama kali masuk (`/#/setup`).
 - Halaman Pengaturan (`/#/settings`) untuk mengubah nama keluarga, zona waktu, mengelola anggota keluarga aktif maupun nonaktif (arsip lunak agar riwayat tetap utuh), dan keluar sesi.
 - Perlindungan rute otomatis berbasis status sesi dan keberadaan data keluarga.
+- Modul Resep (`/#/recipes`):
+  - Ringkasan koleksi, pencarian (nama resep, deskripsi, bahan, asal resep), filter kategori dan favorit, filter tingkat kesulitan, serta pengurutan.
+  - Pengelolaan kategori resep per keluarga (tambah, ubah nama, hapus aman).
+  - Pembuatan, perubahan, tampilan detail memasak (centang bahan dan langkah), penanda favorit, serta penghapusan resep (`/#/recipes/new`, `/#/recipes/:id`, `/#/recipes/:id/edit`) dengan penyimpanan atomik bahan dan langkah berurutan melalui RPC `save_recipe`.
+  - Unggah, kompresi sisi klien, pratinjau, penggantian, dan penghapusan foto sampul resep pada bucket privat Supabase Storage `recipe-images` menggunakan signed URL berumur pendek.
 
-Modul Resep (`/#/recipes`) dan Workout (`/#/workout`) saat ini masih berupa halaman penampung dan akan diimplementasikan pada fase berikutnya.
+Modul Workout (`/#/workout`) saat ini masih berupa halaman penampung dan akan diimplementasikan pada fase berikutnya.
 
 ## Persiapan Database & Akun Pemilik di Supabase
 
 1. Buka proyek Anda di Supabase Dashboard, lalu masuk ke menu **SQL Editor**.
-2. Salin isi file `supabase/migrations/001_initial_schema.sql`, tempel ke SQL Editor, lalu jalankan satu kali.
-3. Setelah migration `supabase/migrations/002_hardening.sql` selesai direview dan disetujui pemilik produk, jalankan file `002_hardening.sql` melalui **SQL Editor** dengan cara yang sama. Kode aplikasi Fase 1 kompatibel baik sebelum maupun sesudah migration `002` dijalankan.
-4. Buka menu **Authentication > Users**, lalu klik **Add user > Create new user** untuk membuat satu akun pemilik (isi email, kata sandi, dan centang **Auto Confirm User**).
-5. Buka menu **Authentication > Sign In / Providers** (atau **User Signups**), lalu matikan opsi **Allow new users to sign up** (`off`) agar pendaftaran publik tertutup.
+2. Jalankan file migration secara berurutan satu kali per file melalui **SQL Editor**:
+   - `supabase/migrations/001_initial_schema.sql`
+   - `supabase/migrations/002_hardening.sql` (verifikasi opsional: `supabase/verification/002_verify.sql`)
+   - `supabase/migrations/003_recipes_module.sql` (verifikasi opsional: `supabase/verification/003_verify.sql`)
+3. Buka menu **Authentication > Users**, lalu klik **Add user > Create new user** untuk membuat satu akun pemilik (isi email, kata sandi, dan centang **Auto Confirm User**).
+4. Buka menu **Authentication > Sign In / Providers** (atau **User Signups**), lalu matikan opsi **Allow new users to sign up** (`off`) agar pendaftaran publik tertutup.
 
 ## Konfigurasi Lokal
 

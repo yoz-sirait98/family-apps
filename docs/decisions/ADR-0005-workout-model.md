@@ -1,6 +1,6 @@
 # ADR-0005: Rencana model workout
 
-Status: Proposed (menunggu persetujuan pemilik produk) · Implementasi: migration 004 (belum ditulis)
+Status: Accepted (keputusan pemilik produk) · Implementasi: migration 004 (Fase 3A & 3B)
 
 ## Konteks
 Model 001: satu `workout_session_items` per exercise dengan `sets_completed/reps_completed` agregat; exercise tanpa tipe; plan tidak terkait anggota; tidak ada jadwal mingguan. PROJECT_MASTER §7 melarang semua exercise memakai parameter sama. Audit D4-D6.
