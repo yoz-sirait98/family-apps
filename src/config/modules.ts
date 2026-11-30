@@ -1,0 +1,81 @@
+import type { Component } from 'vue'
+import { CalendarDays, ChefHat, Dumbbell, House, Settings, ShoppingBasket } from 'lucide-vue-next'
+
+export type ModuleTone = 'peach' | 'mint' | 'lavender' | 'butter'
+
+export interface AppModule {
+  key: string
+  title: string
+  description: string
+  icon: Component
+  route: string
+  tone: ModuleTone
+  /** false = tampil sebagai "Segera hadir", tidak bisa dibuka */
+  enabled: boolean
+}
+
+export interface NavItem {
+  key: string
+  label: string
+  icon: Component
+  route: string
+}
+
+/** Tambah modul baru cukup dengan satu entri di sini (plus route-nya). */
+export const modules: AppModule[] = [
+  {
+    key: 'recipes',
+    title: 'Resep',
+    description: 'Simpan masakan favorit keluarga.',
+    icon: ChefHat,
+    route: '/recipes',
+    tone: 'peach',
+    enabled: true
+  },
+  {
+    key: 'workout',
+    title: 'Workout',
+    description: 'Susun latihan dan pantau kemajuannya.',
+    icon: Dumbbell,
+    route: '/workout',
+    tone: 'mint',
+    enabled: true
+  },
+  {
+    key: 'calendar',
+    title: 'Kalender Keluarga',
+    description: 'Catat hari-hari penting bersama.',
+    icon: CalendarDays,
+    route: '/calendar',
+    tone: 'lavender',
+    enabled: false
+  },
+  {
+    key: 'shopping',
+    title: 'Daftar Belanja',
+    description: 'Ingat apa saja yang perlu dibeli.',
+    icon: ShoppingBasket,
+    route: '/shopping',
+    tone: 'butter',
+    enabled: false
+  }
+]
+
+export const homeNavItem: NavItem = { key: 'home', label: 'Beranda', icon: House, route: '/' }
+export const settingsNavItem: NavItem = { key: 'settings', label: 'Pengaturan', icon: Settings, route: '/settings' }
+
+/**
+ * Bilah bawah: Beranda, modul aktif, Pengaturan.
+ * Muat paling banyak 5 item di layar 320px; jika modul aktif lebih dari 3, pindahkan sebagian ke halaman Beranda.
+ */
+export const navItems: NavItem[] = [
+  homeNavItem,
+  ...modules
+    .filter((m) => m.enabled)
+    .map((m) => ({ key: m.key, label: m.title, icon: m.icon, route: m.route })),
+  settingsNavItem
+]
+
+export function findModuleByRoute(path: string): AppModule | undefined {
+  return modules.find((m) => path === m.route || path.startsWith(`${m.route}/`))
+}

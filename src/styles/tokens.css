@@ -1,0 +1,109 @@
+/*
+ * Design tokens Family Apps.
+ * Design Read: aplikasi utilitas privat untuk keluarga di Indonesia, gaya hangat-tenang dan fungsional, dial ENERGY 1 / RHYTHM 2 / MOTION 1.
+ * Palet: hijau sage dipilih karena memberi suasana rumah yang tenang dan tidak melelahkan mata saat dipakai harian.
+ * Tipografi: Manrope memberi struktur tegas pada judul halaman, sementara DM Sans menjaga keterbacaan label dan angka di layar kecil.
+ * Tata letak: satu kolom fokus di ponsel dengan navigasi bawah dalam jangkauan ibu jari, melebar tiga tahap ke tablet dan desktop.
+ * Spasi: skala kelipatan 4px memisahkan kelompok informasi secara terukur tanpa membuang ruang vertikal di ponsel.
+ * Radius: sudut bertingkat membedakan kontrol input (md), permukaan kartu (lg), dan penanda status (pill).
+ * Kartu: dipakai khusus untuk mengelompokkan satu modul, formulir, atau entitas anggota keluarga yang utuh.
+ * Kontras diverifikasi mengikuti WCAG 2.2 AA (teks >= 4.5:1, batas kontrol dan indikator status >= 3:1).
+ */
+:root {
+  /* Permukaan */
+  --color-bg: #f7f8fa;
+  --color-surface: #ffffff;
+  --color-surface-muted: #eff2f5;
+  --color-border: #dce2e7;
+  --color-border-strong: #6b7882; /* batas kontrol >= 3.90:1 di semua latar */
+  --color-disabled-bg: #ebeff2;
+
+  /* Teks (rasio terhadap --color-bg / --color-surface) */
+  --color-text: #202a35; /* 13.69:1 / 14.54:1 */
+  --color-heading: #26343b; /* 12.07:1 / 12.83:1 */
+  --color-text-muted: #53616b; /* 6.01:1 / 6.38:1; >= 5.46:1 di permukaan lembut */
+
+  /* Warna utama: hijau sage */
+  --color-primary: #456b62; /* putih di atasnya 5.94:1 */
+  --color-primary-strong: #3a5c54; /* 7.40:1 di surface; putih di atasnya 7.40:1 */
+  --color-primary-active: #2f4c45; /* putih di atasnya 9.37:1 */
+  --color-primary-soft: #e8efeb;
+  --color-on-primary: #ffffff;
+  --color-focus: #3a5c54; /* cincin fokus 6.96:1 di bg, 7.40:1 di surface */
+
+  /* Status */
+  --color-danger: #a33a3a; /* 6.51:1 di surface, 5.60:1 di danger-soft, putih di atasnya 6.51:1 */
+  --color-danger-strong: #872d2d; /* putih di atasnya 8.59:1, 7.39:1 di danger-soft */
+  --color-danger-active: #6e2323; /* putih di atasnya 10.89:1 */
+  --color-danger-soft: #f8ebea;
+  --color-success: #256343; /* 7.13:1 di surface, 6.30:1 di success-soft */
+  --color-success-soft: #e7f4ec;
+  --color-warning-icon: #7d6a3e; /* 5.25:1 di surface */
+
+  /* Nada kartu modul; teks --color-text-muted tetap >= 5.51:1 di semuanya */
+  --tone-peach: #f7eee8;
+  --tone-mint: #eaf2ed;
+  --tone-lavender: #efedf6;
+  --tone-butter: #f5f2e4;
+
+  /* Tipografi */
+  --font-body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-heading: 'Manrope', 'DM Sans', system-ui, sans-serif;
+
+  --text-xs: 0.75rem; /* 12px, batas minimum */
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: clamp(1.5rem, 1.35rem + 0.75vw, 1.875rem);
+  --text-display: clamp(1.875rem, 1.45rem + 2.4vw, 3.25rem);
+
+  --leading-tight: 1.18;
+  --leading-normal: 1.55;
+
+  /* Spasi (kelipatan 4px) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-7: 1.75rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+
+  /* Radius */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1.125rem;
+  --radius-xl: 1.5rem;
+  --radius-pill: 999px;
+
+  /* Bayangan dipakai selektif sebagai penanda elevasi lapisan */
+  --shadow-sm: 0 1px 2px rgb(32 42 53 / 6%);
+  --shadow-md: 0 6px 18px rgb(32 42 53 / 8%);
+  --shadow-lg: 0 14px 32px rgb(32 42 53 / 14%);
+  --shadow-nav: 0 -4px 16px rgb(32 42 53 / 6%);
+
+  /* Layout: reflow 3 tahap (ponsel -> tablet -> desktop) */
+  --container-max: 66rem;
+  --topbar-height: 4rem;
+  --nav-height: 4.5rem;
+  --touch-target: 2.75rem; /* 44px */
+  --gutter: var(--space-4);
+
+  --duration-fast: 150ms;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --gutter: var(--space-7);
+  }
+}
+
+@media (min-width: 960px) {
+  :root {
+    --gutter: var(--space-10);
+  }
+}

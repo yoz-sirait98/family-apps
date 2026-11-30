@@ -1,54 +1,73 @@
-# Family Apps — Foundation
+# Family Apps
 
-Private, single-owner family PWA built with Vue 3, TypeScript, Vite, Bootstrap 5 and Supabase.
+Aplikasi web privat berbentuk PWA untuk membantu pengelolaan aktivitas rumah tangga. Dibangun dengan Vue 3 (Composition API), TypeScript, Vite, Pinia, Vue Router, Bootstrap 5, dan Supabase.
 
-## Architecture decisions
-- One Supabase Auth account owns one household.
-- `family_members` are household profiles, not login accounts.
-- Every module-owned row carries `family_id`.
-- All browser database access uses the Supabase Data API and RLS.
-- SQL changes are versioned in `supabase/migrations/` and can be pasted into Supabase Dashboard > SQL Editor.
-- No Supabase CLI is required for the office workflow.
+## Gambaran Arsitektur
 
-## 1. Create the frontend
-This archive contains a starter shell. From this directory:
+- Satu akun Supabase Auth menjadi pemilik satu keluarga (`families.owner_user_id` unik).
+- Tabel `family_members` menyimpan profil anggota rumah tangga (bukan akun login terpisah).
+- Seluruh data privat terikat ke `family_id` dan dilindungi oleh PostgreSQL Row Level Security (RLS) di Supabase.
+- Browser hanya memakai Supabase Publishable Key melalui repository dan service layer.
+- Perubahan skema database dikelola lewat file SQL berurutan di `supabase/migrations/` dan dijalankan manual melalui Supabase Dashboard SQL Editor tanpa ketergantungan pada Supabase CLI.
+
+## Status Implementasi (Fase 1)
+
+Fitur yang sudah aktif pada tahap ini:
+- Autentikasi pemilik menggunakan email dan kata sandi dengan alur PKCE (`/#/login`).
+- Penyiapan awal profil keluarga beserta anggota pertama saat pertama kali masuk (`/#/setup`).
+- Halaman Pengaturan (`/#/settings`) untuk mengubah nama keluarga, zona waktu, mengelola anggota keluarga aktif maupun nonaktif (arsip lunak agar riwayat tetap utuh), dan keluar sesi.
+- Perlindungan rute otomatis berbasis status sesi dan keberadaan data keluarga.
+
+Modul Resep (`/#/recipes`) dan Workout (`/#/workout`) saat ini masih berupa halaman penampung dan akan diimplementasikan pada fase berikutnya.
+
+## Persiapan Database & Akun Pemilik di Supabase
+
+1. Buka proyek Anda di Supabase Dashboard, lalu masuk ke menu **SQL Editor**.
+2. Salin isi file `supabase/migrations/001_initial_schema.sql`, tempel ke SQL Editor, lalu jalankan satu kali.
+3. Setelah migration `supabase/migrations/002_hardening.sql` selesai direview dan disetujui pemilik produk, jalankan file `002_hardening.sql` melalui **SQL Editor** dengan cara yang sama. Kode aplikasi Fase 1 kompatibel baik sebelum maupun sesudah migration `002` dijalankan.
+4. Buka menu **Authentication > Users**, lalu klik **Add user > Create new user** untuk membuat satu akun pemilik (isi email, kata sandi, dan centang **Auto Confirm User**).
+5. Buka menu **Authentication > Sign In / Providers** (atau **User Signups**), lalu matikan opsi **Allow new users to sign up** (`off`) agar pendaftaran publik tertutup.
+
+## Konfigurasi Lokal
+
+Salin `.env.example` menjadi `.env.local`:
 
 ```bash
 npm install
 cp .env.example .env.local
-npm run dev
 ```
 
-Fill `.env.local` with the Supabase Project URL and Publishable key.
+Isi `.env.local` dengan nilai dari Supabase Dashboard (**Project Settings > API**):
 
-## 2. Apply the database migration
-1. Open `supabase/migrations/001_initial_schema.sql`.
-2. Copy its contents into Supabase Dashboard > SQL Editor.
-3. Run it once.
-4. Create the owner account in Supabase Authentication.
-5. Start the app and sign in.
-6. Complete the first-run household setup from the app (the setup screen will be added in the next implementation step).
+```env
+VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_REPLACE_ME
+VITE_BASE_PATH=/
+```
 
-The migration creates the core, recipe, and workout tables, indexes, timestamp triggers, and owner-only RLS policies. It does not insert a family row because the owner must be authenticated to create it.
+## Perintah Pengembangan
 
-## 3. GitHub Pages
-Set `VITE_BASE_PATH` to `/REPOSITORY_NAME/` in the GitHub Actions repository variables, or update `vite.config.ts`.
-For a user/organization Pages site or a custom domain at the root, use `/`.
+- `npm run dev` : menjalankan server pengembangan Vite.
+- `npm run check` : menjalankan pemeriksaan tipe (`vue-tsc`), linter (`eslint`), dan pengujian unit (`vitest`).
+- `npm run build` : memeriksa tipe TypeScript lalu membangun bundel produksi di folder `dist/`.
+- `npm run preview` : meninjau hasil build produksi secara lokal.
 
-In GitHub:
-- Settings > Pages > Build and deployment > Source: GitHub Actions.
-- Push to `main`; `.github/workflows/deploy.yml` builds and deploys `dist/`.
+## Keamanan Kunci & Data
 
-## 4. Security
-- Only use the Supabase Publishable key in the browser.
-- Never put `service_role` or Secret keys in `.env`, source code, GitHub Actions frontend build variables, or the PWA.
-- RLS is enabled on all app tables.
-- This is a single-owner design, not multi-tenant membership authorization.
-- A publishable key is public by design; RLS is the actual data boundary.
+- Gunakan hanya **Publishable Key** (`sb_publishable_...` atau anon public key) pada `.env.local` maupun variabel GitHub Actions.
+- Jangan pernah menaruh `service_role` key atau secret backend di kode sumber, `.env`, variabel build frontend, atau repositori.
+- Keamanan data ditegakkan di sisi database melalui RLS dan kebijakan kepemilikan keluarga.
 
-## 5. Current scope
-Included schema: family core, recipe, exercise library, workout plans and workout sessions.
-Future migrations: family calendar, shopping list, household tasks, finance, memories.
+## Deploy ke GitHub Pages
 
-## 6. Offline behavior
-The initial PWA caches the app shell only. It does not yet queue database writes offline. Offline mutation/sync will be implemented separately with explicit conflict handling.
+Workflow `.github/workflows/deploy.yml` menjalankan pemeriksaan tipe, lint, unit test, build, lalu mengunggah `dist/` ke GitHub Pages setiap kali ada push ke branch `main`.
+
+1. Di repositori GitHub, buka **Settings > Pages > Build and deployment**, lalu pilih **Source: GitHub Actions**.
+2. Buka **Settings > Secrets and variables > Actions > Variables**, lalu tambahkan repository variables berikut:
+   - `VITE_SUPABASE_URL` : URL proyek Supabase Anda.
+   - `VITE_SUPABASE_PUBLISHABLE_KEY` : Publishable key Supabase Anda.
+   - `VITE_BASE_PATH` : opsional. Isi `/nama-repositori/` untuk project site, atau `/` untuk custom domain maupun root site. Jika dikosongkan, workflow otomatis memakai `/<nama-repositori>/`.
+
+## Perilaku Offline PWA
+
+Pada tahap ini service worker hanya menyimpan cache untuk app shell (HTML, CSS, JS, font, dan ikon). Seluruh permintaan ke domain Supabase diatur `NetworkOnly` agar data keluarga yang bersifat privat tidak disimpan sembarangan di cache browser. Antrean tulis offline belum diaktifkan pada fase ini.

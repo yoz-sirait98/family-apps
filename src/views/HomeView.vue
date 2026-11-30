@@ -1,45 +1,255 @@
 <script setup lang="ts">
-const modules = [
-  { title: 'Recipes', description: 'Save the meals everyone loves.', icon: '♧', route: '/recipes', tone: 'peach' },
-  { title: 'Workout', description: 'Build healthy routines together.', icon: '◉', route: '/workout', tone: 'mint' },
-  { title: 'Family Calendar', description: 'Keep important days close.', icon: '▦', route: '#', tone: 'lavender', soon: true },
-  { title: 'Shopping List', description: 'Remember what the home needs.', icon: '☷', route: '#', tone: 'butter', soon: true }
-]
+import { ArrowRight, Lock } from 'lucide-vue-next'
+import { modules } from '@/config/modules'
 </script>
 
 <template>
-  <section class="welcome-block">
-    <p class="eyebrow">A LITTLE SPACE FOR THE PEOPLE YOU LOVE</p>
-    <h1>Good things happen<br /><span>when we're together.</span></h1>
-    <p class="welcome-copy">A calmer way to organize everyday family life.</p>
-  </section>
+  <div class="home-header">
+    <section class="welcome">
+      <h1>Urusan rumah,<br /><span>jadi lebih tenang.</span></h1>
+      <p class="welcome-copy">Catat resep, atur latihan, dan simpan hal penting keluarga di satu tempat.</p>
+    </section>
 
-  <section class="section-heading">
-    <div>
-      <p class="eyebrow">YOUR SPACE</p>
-      <h2>Explore your family hub</h2>
-    </div>
-    <span class="date-chip">FAMILY HOME</span>
-  </section>
-
-  <section class="module-grid">
-    <article v-for="item in modules" :key="item.title" class="module-card" :class="item.tone">
-      <div class="module-icon">{{ item.icon }}</div>
-      <div class="module-content">
-        <span v-if="item.soon" class="soon-label">COMING SOON</span>
-        <h3>{{ item.title }}</h3>
-        <p>{{ item.description }}</p>
-        <RouterLink v-if="!item.soon" :to="item.route" class="module-link">Explore <span>→</span></RouterLink>
-        <span v-else class="module-link muted">On our roadmap</span>
+    <aside class="note-card" aria-label="Privasi keluarga">
+      <!-- Ikon gembok mewakili ruang privat satu akun keluarga -->
+      <span class="note-icon" aria-hidden="true">
+        <Lock :size="22" aria-hidden="true" />
+      </span>
+      <div>
+        <h2 class="note-title">Dibuat untuk keluarga sendiri</h2>
+        <p class="note-copy">Data tersimpan privat per keluarga dan siap dibuka dari ponsel kapan saja.</p>
       </div>
-    </article>
-  </section>
+    </aside>
+  </div>
 
-  <section class="note-card">
-    <div class="note-symbol">✦</div>
-    <div>
-      <h3>Made for your everyday</h3>
-      <p>Your private family space. Simple, thoughtful, and always close.</p>
+  <section class="modules" aria-labelledby="modules-heading">
+    <div class="section-heading">
+      <h2 id="modules-heading">Pilih modul</h2>
     </div>
+
+    <!-- Modul aktif tampil dengan warna permukaan dan tautan penuh; modul mendatang tampil tenang dengan penanda status -->
+    <ul class="module-grid">
+      <li
+        v-for="item in modules"
+        :key="item.key"
+        class="module-card"
+        :class="[item.enabled ? `tone-${item.tone}` : 'is-soon']"
+      >
+        <span class="module-icon" aria-hidden="true">
+          <component :is="item.icon" :size="24" aria-hidden="true" />
+        </span>
+        <div class="module-content">
+          <h3>{{ item.title }}</h3>
+          <p>{{ item.description }}</p>
+          <!-- Panah kanan menandakan perpindahan halaman ke dalam modul -->
+          <RouterLink v-if="item.enabled" :to="item.route" class="text-link module-link">
+            Buka<span class="sr-only"> {{ item.title }}</span>
+            <ArrowRight :size="16" aria-hidden="true" />
+          </RouterLink>
+          <span v-else class="status-pill status-pill--muted">Segera hadir</span>
+        </div>
+      </li>
+    </ul>
   </section>
 </template>
+
+<style scoped>
+.home-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding-bottom: var(--space-8);
+}
+
+.welcome h1 {
+  margin-bottom: var(--space-3);
+  font-size: var(--text-display);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.welcome h1 span {
+  color: var(--color-primary);
+}
+
+.welcome-copy {
+  max-width: 34rem;
+  color: var(--color-text-muted);
+}
+
+.note-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.note-icon {
+  display: inline-grid;
+  flex: 0 0 2.5rem;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--color-primary-strong);
+  background: var(--color-primary-soft);
+  border-radius: var(--radius-md);
+}
+
+.note-title {
+  font-size: var(--text-base);
+}
+
+.note-copy {
+  margin-top: 2px;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.section-heading {
+  margin-bottom: var(--space-4);
+}
+
+.section-heading h2 {
+  font-size: var(--text-xl);
+  letter-spacing: -0.025em;
+}
+
+.module-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.module-card {
+  position: relative;
+  display: flex;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  transition: box-shadow var(--duration-fast), border-color var(--duration-fast), transform var(--duration-fast);
+}
+
+.tone-peach {
+  background: var(--tone-peach);
+}
+
+.tone-mint {
+  background: var(--tone-mint);
+}
+
+.tone-lavender {
+  background: var(--tone-lavender);
+}
+
+.tone-butter {
+  background: var(--tone-butter);
+}
+
+.module-card.is-soon {
+  background: var(--color-surface);
+  border-style: dashed;
+}
+
+.module-icon {
+  display: grid;
+  flex: 0 0 3rem;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  color: var(--color-primary-strong);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.module-card.is-soon .module-icon {
+  color: var(--color-text-muted);
+  background: var(--color-surface-muted);
+}
+
+.module-content {
+  min-width: 0;
+}
+
+.module-content h3 {
+  font-size: var(--text-lg);
+  letter-spacing: -0.02em;
+}
+
+.module-content p {
+  margin: var(--space-1) 0 var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+/* Seluruh kartu aktif dapat diklik lewat tautan di dalamnya */
+.module-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+/* Bayangan diaktifkan saat kartu modul aktif disorot untuk menandakan keterklikan */
+.module-card:has(.module-link:hover) {
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+}
+
+.module-card:has(.module-link:active) {
+  box-shadow: none;
+  transform: translateY(1px);
+}
+
+.module-link:focus-visible {
+  outline: none;
+}
+
+.module-link:focus-visible::after {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-lg);
+}
+
+/* Tahap 2: Tablet */
+@media (min-width: 640px) {
+  .home-header {
+    gap: var(--space-6);
+    padding-bottom: var(--space-10);
+  }
+
+  .module-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+
+  .module-card {
+    min-height: 10.5rem;
+    padding: var(--space-6);
+  }
+}
+
+/* Tahap 3: Desktop */
+@media (min-width: 960px) {
+  .home-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(18rem, 0.9fr);
+    align-items: end;
+    gap: var(--space-8);
+    padding-bottom: var(--space-12);
+  }
+
+  .note-card {
+    padding: var(--space-5);
+  }
+}
+</style>

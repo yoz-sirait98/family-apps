@@ -14,24 +14,34 @@ export default defineConfig(({ mode }) => {
       vue(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['favicon.svg'],
+        includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
         manifest: {
+          id: 'family-apps',
           name: 'Family Apps',
           short_name: 'Family',
-          description: 'A private home for your family.',
+          lang: 'id',
+          description: 'Aplikasi pribadi untuk membantu keluarga mengelola resep, olahraga, dan kegiatan sehari-hari.',
           theme_color: '#f7f8fa',
           background_color: '#f7f8fa',
           display: 'standalone',
           start_url: './',
           scope: './',
           icons: [
-            { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
-            { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' }
+            { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+            { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+            { src: 'pwa-maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
           ]
         },
         workbox: {
+          // Only the app shell is precached. Family data is private and must never be cached.
           globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
-          navigateFallback: 'index.html'
+          navigateFallback: 'index.html',
+          runtimeCaching: [
+            {
+              urlPattern: /^https:\/\/[^/]+\.supabase\.co\/.*/i,
+              handler: 'NetworkOnly'
+            }
+          ]
         }
       })
     ]

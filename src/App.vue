@@ -1,20 +1,34 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+import AppTopbar from '@/components/layout/AppTopbar.vue'
+import AppBottomNav from '@/components/layout/AppBottomNav.vue'
+import ToastHost from '@/components/common/ToastHost.vue'
+import AuthLayout from '@/layouts/AuthLayout.vue'
+
+const route = useRoute()
+const isAuthLayout = computed(() => route.meta?.layout === 'auth')
+
+// Router memakai hash, jadi fokus dipindahkan langsung ke elemen agar tidak mengganti route.
+function skipToContent(): void {
+  document.getElementById('main-content')?.focus()
+}
+</script>
+
 <template>
-  <div class="app-shell">
-    <header class="topbar">
-      <RouterLink class="brand" to="/">
-        <span class="brand-mark">F</span>
-        <span>Family<span class="brand-light">Apps</span></span>
-      </RouterLink>
-      <span class="topbar-caption">YOUR FAMILY, IN ONE PLACE</span>
-    </header>
-    <main class="container app-container">
+  <a class="skip-link" href="#main-content" @click.prevent="skipToContent">Lewati ke konten utama</a>
+
+  <AuthLayout v-if="isAuthLayout">
+    <RouterView />
+  </AuthLayout>
+
+  <div v-else class="app-shell">
+    <AppTopbar />
+    <main id="main-content" class="app-container" tabindex="-1">
       <RouterView />
     </main>
-    <nav class="bottom-nav" aria-label="Main navigation">
-      <RouterLink to="/" class="nav-item"><span>⌂</span>Home</RouterLink>
-      <RouterLink to="/recipes" class="nav-item"><span>♧</span>Recipes</RouterLink>
-      <RouterLink to="/workout" class="nav-item"><span>◉</span>Workout</RouterLink>
-      <RouterLink to="/settings" class="nav-item"><span>⚙</span>Settings</RouterLink>
-    </nav>
+    <AppBottomNav />
   </div>
+
+  <ToastHost />
 </template>
