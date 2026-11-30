@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ChefHat, Clock, Heart, Users } from 'lucide-vue-next'
+import { formatKitchenNumber } from '@/modules/recipes/services/recipeKitchenService'
 import { totalMinutesOf } from '@/modules/recipes/services/recipeService'
 import { RECIPE_DIFFICULTY_LABELS, type RecipeSummary } from '@/modules/recipes/types/recipe'
 
@@ -24,6 +25,15 @@ const emit = defineEmits<{
 
 const totalMinutes = computed(() => totalMinutesOf(props.recipe))
 const difficultyLabel = computed(() => RECIPE_DIFFICULTY_LABELS[props.recipe.difficulty])
+
+const ingredientPreviewText = computed<string | null>(() => {
+  const names = props.recipe.ingredientNames
+  if (names.length === 0) return null
+  const limit = props.featured ? 4 : 3
+  const shown = names.slice(0, limit).join(', ')
+  const remaining = names.length - limit
+  return remaining > 0 ? `${shown}, +${remaining} lainnya` : shown
+})
 
 function formatDuration(minutes: number): string {
   if (minutes < 60) return `${minutes} mnt`
@@ -83,6 +93,11 @@ function formatDuration(minutes: number): string {
         {{ recipe.description }}
       </p>
 
+      <p v-if="ingredientPreviewText" class="recipe-card__ingredients">
+        <span class="recipe-card__ingredients-label">Bahan:</span>
+        {{ ingredientPreviewText }}
+      </p>
+
       <dl class="recipe-card__meta">
         <div v-if="totalMinutes !== null" class="recipe-card__meta-item">
           <dt class="sr-only">Total waktu</dt>
@@ -96,7 +111,7 @@ function formatDuration(minutes: number): string {
           <dt class="sr-only">Porsi</dt>
           <dd>
             <Users :size="15" aria-hidden="true" />
-            <span>{{ recipe.servings }} porsi</span>
+            <span>{{ formatKitchenNumber(recipe.servings) }} porsi</span>
           </dd>
         </div>
 
@@ -265,6 +280,21 @@ function formatDuration(minutes: number): string {
   font-size: var(--text-sm);
   color: var(--color-text-muted);
   overflow-wrap: anywhere;
+}
+
+.recipe-card__ingredients {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.recipe-card__ingredients-label {
+  font-weight: 700;
+  color: var(--color-heading);
 }
 
 .recipe-card__meta {

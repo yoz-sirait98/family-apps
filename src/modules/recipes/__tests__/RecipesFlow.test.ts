@@ -266,6 +266,34 @@ describe('Recipes interactive UI flow', () => {
     expect(router.currentRoute.value.name).toBe('recipe-detail')
     expect(wrapper.text()).toContain('Perkedel Kentang')
     expect(wrapper.text()).toContain('Lauk Pendamping')
+    expect(wrapper.text()).toContain('500 gram')
+
+    // Sesuaikan porsi dari 5 menjadi 6 porsi, kurangi ke 5, lalu kembalikan ke takaran asli
+    const addServingBtn = wrapper.find('button[aria-label="Tambah jumlah porsi"]')
+    await addServingBtn.trigger('click')
+    expect(wrapper.text()).toContain('6 porsi')
+    expect(wrapper.text()).toContain('600 gram')
+
+    const minusServingBtn = wrapper.find('button[aria-label="Kurangi jumlah porsi"]')
+    await minusServingBtn.trigger('click')
+    expect(wrapper.text()).toContain('5 porsi')
+
+    await addServingBtn.trigger('click')
+    const resetScaleBtn = wrapper
+      .findAll('button')
+      .find((b) => b.text().includes('Kembalikan takaran asli'))
+    await resetScaleBtn!.trigger('click')
+    expect(wrapper.text()).toContain('500 gram')
+
+    // Salin daftar bahan ke papan klip
+    const writeTextMock = vi.fn().mockResolvedValue(undefined)
+    Object.assign(navigator, { clipboard: { writeText: writeTextMock } })
+    const copyBtn = wrapper.findAll('button').find((b) => b.text().includes('Salin bahan'))
+    await copyBtn!.trigger('click')
+    await flushPromises()
+    expect(writeTextMock).toHaveBeenCalledTimes(1)
+    expect(writeTextMock.mock.calls[0]?.[0]).toContain('500 gram Kentang kupas')
+    expect(wrapper.text()).toContain('Tersalin')
 
     // Centang bahan dan langkah saat memasak lalu bersihkan tanda
     const checkboxes = wrapper.findAll('input[type="checkbox"]')

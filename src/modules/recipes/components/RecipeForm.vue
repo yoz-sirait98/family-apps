@@ -1,8 +1,17 @@
 <script setup lang="ts">
-import { reactive, ref, watch } from 'vue'
-import { ArrowDown, ArrowUp, CircleAlert, Plus, Trash2 } from 'lucide-vue-next'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { ArrowDown, ArrowUp, CircleAlert, ClipboardPaste, Plus, Trash2 } from 'lucide-vue-next'
 import FormField from '@/components/common/FormField.vue'
 import RecipeCoverField from '@/modules/recipes/components/RecipeCoverField.vue'
+import {
+  CUSTOM_UNIT_SELECT_VALUE,
+  RECIPE_UNIT_GROUPS,
+  isApproximateUnit,
+  isPresetRecipeUnit,
+  normalizeKnownUnit,
+  parseBulkIngredientsText,
+  parseBulkStepsText
+} from '@/modules/recipes/services/recipeKitchenService'
 import { hasRecipeValidationErrors, validateRecipeInput } from '@/modules/recipes/services/recipeService'
 import {
   RECIPE_DIFFICULTIES,
@@ -17,8 +26,9 @@ import {
 interface EditableIngredientRow {
   localKey: number
   ingredientName: string
-  quantityText: string
-  unit: string
+  quantityText: string | number
+  unitSelect: string
+  customUnit: string
   notes: string
 }
 
@@ -49,6 +59,8 @@ const emit = defineEmits<{
   createCategory: [name: string, done: (createdId: string | null) => void]
 }>()
 
+const formRef = ref<HTMLFormElement | null>(null)
+
 let nextRowKey = 1
 function createRowKey(): number {
   const key = nextRowKey
@@ -56,14 +68,52 @@ function createRowKey(): number {
   return key
 }
 
+function createEditableIngredientRow(init?: {
+  ingredientName?: string
+  quantityText?: string | number
+  unit?: string | null
+  notes?: string | null
+}): EditableIngredientRow {
+  const rawUnit = init?.unit?.trim() ?? ''
+  const normalizedUnit = normalizeKnownUnit(rawUnit)
+  const usePreset = !rawUnit || isPresetRecipeUnit(normalizedUnit)
+
+  return {
+    localKey: createRowKey(),
+    ingredientName: init?.ingredientName ?? '',
+    quantityText: init?.quantityText ?? '',
+    unitSelect: !rawUnit ? '' : usePreset ? normalizedUnit : CUSTOM_UNIT_SELECT_VALUE,
+    customUnit: !rawUnit || usePreset ? '' : rawUnit,
+    notes: init?.notes ?? ''
+  }
+}
+
+function resolveRowUnit(row: EditableIngredientRow): string {
+  if (row.unitSelect === CUSTOM_UNIT_SELECT_VALUE) {
+    return row.customUnit.trim()
+  }
+  return row.unitSelect
+}
+
+function isIngredientRowBlank(row: EditableIngredientRow): boolean {
+  const qtyEmpty =
+    row.quantityText === '' || row.quantityText === null || row.quantityText === undefined
+  return (
+    !row.ingredientName.trim() &&
+    qtyEmpty &&
+    !resolveRowUnit(row) &&
+    !row.notes.trim()
+  )
+}
+
 const form = reactive({
   title: '',
   categoryId: '',
   description: '',
   sourceName: '',
-  servingsText: '',
-  preparationMinutesText: '',
-  cookingMinutesText: '',
+  servingsText: '' as string | number,
+  preparationMinutesText: '' as string | number,
+  cookingMinutesText: '' as string | number,
   difficulty: 'easy' as RecipeDifficulty,
   isFavorite: false,
   notes: ''
@@ -80,17 +130,28 @@ const quickCategoryName = ref('')
 const quickCategoryBusy = ref(false)
 const quickCategoryError = ref<string | undefined>()
 
+const showBulkIngredients = ref(false)
+const bulkIngredientsText = ref('')
+const bulkIngredientsError = ref<string | undefined>()
+
+const showBulkSteps = ref(false)
+const bulkStepsText = ref('')
+const bulkStepsError = ref<string | undefined>()
+
 const errors = ref<RecipeValidationErrors>({
   ingredientRows: {},
   stepRows: {}
 })
+
+const hasValidationSummary = computed(() => hasRecipeValidationErrors(errors.value))
 
 function populateFromInitial(recipe: RecipeDetail | null): void {
   form.title = recipe?.title ?? ''
   form.categoryId = recipe?.categoryId ?? ''
   form.description = recipe?.description ?? ''
   form.sourceName = recipe?.sourceName ?? ''
-  form.servingsText = recipe?.servings !== null && recipe?.servings !== undefined ? String(recipe.servings) : ''
+  form.servingsText =
+    recipe?.servings !== null && recipe?.servings !== undefined ? String(recipe.servings) : ''
   form.preparationMinutesText =
     recipe?.preparationMinutes !== null && recipe?.preparationMinutes !== undefined
       ? String(recipe.preparationMinutes)
@@ -105,19 +166,24 @@ function populateFromInitial(recipe: RecipeDetail | null): void {
 
   selectedCoverFile.value = null
   removeCover.value = false
+  showBulkIngredients.value = false
+  bulkIngredientsText.value = ''
+  bulkIngredientsError.value = undefined
+  showBulkSteps.value = false
+  bulkStepsText.value = ''
+  bulkStepsError.value = undefined
 
   if (recipe && recipe.ingredients.length > 0) {
-    ingredients.value = recipe.ingredients.map((item) => ({
-      localKey: createRowKey(),
-      ingredientName: item.ingredientName,
-      quantityText: item.quantity !== null ? String(item.quantity) : '',
-      unit: item.unit ?? '',
-      notes: item.notes ?? ''
-    }))
+    ingredients.value = recipe.ingredients.map((item) =>
+      createEditableIngredientRow({
+        ingredientName: item.ingredientName,
+        quantityText: item.quantity !== null ? String(item.quantity) : '',
+        unit: item.unit,
+        notes: item.notes
+      })
+    )
   } else {
-    ingredients.value = [
-      { localKey: createRowKey(), ingredientName: '', quantityText: '', unit: '', notes: '' }
-    ]
+    ingredients.value = [createEditableIngredientRow()]
   }
 
   if (recipe && recipe.steps.length > 0) {
@@ -141,25 +207,57 @@ watch(
   { immediate: true }
 )
 
-function parseOptionalDecimal(raw: string): number | null {
-  const trimmed = raw.trim().replace(',', '.')
+function parseOptionalDecimal(raw: string | number | null | undefined): number | null {
+  if (raw === null || raw === undefined) return null
+  if (typeof raw === 'number') {
+    return Number.isFinite(raw) ? raw : Number.NaN
+  }
+  const trimmed = String(raw).trim().replace(',', '.')
   if (!trimmed) return null
   const num = Number(trimmed)
   return Number.isFinite(num) ? num : Number.NaN
 }
 
-function parseOptionalInt(raw: string): number | null {
-  const trimmed = raw.trim()
+function parseOptionalInt(raw: string | number | null | undefined): number | null {
+  if (raw === null || raw === undefined) return null
+  if (typeof raw === 'number') {
+    return Number.isFinite(raw) && Number.isInteger(raw) ? raw : Number.NaN
+  }
+  const trimmed = String(raw).trim()
   if (!trimmed) return null
   if (!/^-?\d+$/.test(trimmed)) return Number.NaN
   return Number.parseInt(trimmed, 10)
 }
 
+async function focusIngredientNameAt(index: number): Promise<void> {
+  await nextTick()
+  const inputs = formRef.value?.querySelectorAll<HTMLInputElement>(
+    '[data-ingredient-name-input="true"]'
+  )
+  inputs?.[index]?.focus()
+}
+
+async function focusStepTextareaAt(index: number): Promise<void> {
+  await nextTick()
+  const areas = formRef.value?.querySelectorAll<HTMLTextAreaElement>(
+    '[data-step-instruction-input="true"]'
+  )
+  areas?.[index]?.focus()
+}
+
 function addIngredientRow(): void {
-  ingredients.value = [
-    ...ingredients.value,
-    { localKey: createRowKey(), ingredientName: '', quantityText: '', unit: '', notes: '' }
-  ]
+  const nextIndex = ingredients.value.length
+  ingredients.value = [...ingredients.value, createEditableIngredientRow()]
+  void focusIngredientNameAt(nextIndex)
+}
+
+function handleIngredientEnterKey(index: number): void {
+  if (props.busy) return
+  if (index < ingredients.value.length - 1) {
+    void focusIngredientNameAt(index + 1)
+    return
+  }
+  addIngredientRow()
 }
 
 function removeIngredientRow(index: number): void {
@@ -179,8 +277,33 @@ function moveIngredientRow(index: number, direction: -1 | 1): void {
   ingredients.value = copy
 }
 
+function applyBulkIngredients(): void {
+  const parsed = parseBulkIngredientsText(bulkIngredientsText.value)
+  if (parsed.length === 0) {
+    bulkIngredientsError.value = 'Masukkan minimal satu baris bahan untuk ditambahkan.'
+    return
+  }
+
+  const newRows = parsed.map((item) =>
+    createEditableIngredientRow({
+      ingredientName: item.ingredientName,
+      quantityText: item.quantityText,
+      unit: item.unit,
+      notes: item.notes
+    })
+  )
+
+  const existingNonBlank = ingredients.value.filter((row) => !isIngredientRowBlank(row))
+  ingredients.value = [...existingNonBlank, ...newRows]
+  bulkIngredientsText.value = ''
+  bulkIngredientsError.value = undefined
+  showBulkIngredients.value = false
+}
+
 function addStepRow(): void {
+  const nextIndex = steps.value.length
   steps.value = [...steps.value, { localKey: createRowKey(), instruction: '', imagePath: null }]
+  void focusStepTextareaAt(nextIndex)
 }
 
 function removeStepRow(index: number): void {
@@ -198,6 +321,26 @@ function moveStepRow(index: number, direction: -1 | 1): void {
   copy[index] = target
   copy[targetIndex] = current
   steps.value = copy
+}
+
+function applyBulkSteps(): void {
+  const parsed = parseBulkStepsText(bulkStepsText.value)
+  if (parsed.length === 0) {
+    bulkStepsError.value = 'Masukkan minimal satu baris langkah memasak.'
+    return
+  }
+
+  const newSteps: EditableStepRow[] = parsed.map((instruction) => ({
+    localKey: createRowKey(),
+    instruction,
+    imagePath: null
+  }))
+
+  const existingNonBlank = steps.value.filter((step) => step.instruction.trim().length > 0)
+  steps.value = [...existingNonBlank, ...newSteps]
+  bulkStepsText.value = ''
+  bulkStepsError.value = undefined
+  showBulkSteps.value = false
 }
 
 function onSelectCover(file: File): void {
@@ -254,7 +397,7 @@ function buildPayload(): SaveRecipeInput {
     ingredients: ingredients.value.map((row) => ({
       ingredientName: row.ingredientName,
       quantity: parseOptionalDecimal(row.quantityText),
-      unit: row.unit,
+      unit: resolveRowUnit(row),
       notes: row.notes
     })),
     steps: steps.value.map((step) => ({
@@ -264,12 +407,19 @@ function buildPayload(): SaveRecipeInput {
   }
 }
 
+async function focusFirstInvalidControl(): Promise<void> {
+  await nextTick()
+  const firstInvalid = formRef.value?.querySelector<HTMLElement>('[aria-invalid="true"]')
+  firstInvalid?.focus()
+}
+
 function handleSubmit(): void {
   const baseInput = buildPayload()
   const validation = validateRecipeInput(baseInput)
   errors.value = validation
 
   if (hasRecipeValidationErrors(validation)) {
+    void focusFirstInvalidControl()
     return
   }
 
@@ -283,7 +433,7 @@ function handleSubmit(): void {
 </script>
 
 <template>
-  <form class="recipe-form" novalidate @submit.prevent="handleSubmit">
+  <form ref="formRef" class="recipe-form" novalidate @submit.prevent="handleSubmit">
     <section class="card-surface recipe-form__section" aria-labelledby="section-info-heading">
       <h2 id="section-info-heading">Informasi resep</h2>
 
@@ -478,8 +628,61 @@ function handleSubmit(): void {
     <section class="card-surface recipe-form__section" aria-labelledby="section-ingredients-heading">
       <div class="recipe-form__section-head">
         <div>
-          <h2 id="section-ingredients-heading">Bahan-bahan</h2>
-          <p class="recipe-form__section-sub">Susun bahan sesuai urutan persiapan memasak.</p>
+          <h2 id="section-ingredients-heading">Bahan-bahan ({{ ingredients.length }})</h2>
+          <p class="recipe-form__section-sub">
+            Susun bahan sesuai urutan persiapan memasak. Tekan Enter pada kolom bahan untuk lanjut ke baris berikutnya.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          class="btn-app btn-app--ghost"
+          :aria-expanded="showBulkIngredients"
+          :disabled="busy"
+          @click="showBulkIngredients = !showBulkIngredients"
+        >
+          <!-- Ikon papan klip menandakan aksi menempel daftar bahan dari catatan luar -->
+          <ClipboardPaste :size="18" aria-hidden="true" />
+          <span>{{ showBulkIngredients ? 'Tutup tempel cepat' : 'Tempel daftar bahan' }}</span>
+        </button>
+      </div>
+
+      <div v-if="showBulkIngredients" class="recipe-form__bulk-box">
+        <FormField
+          v-slot="{ id, describedBy, invalid }"
+          label="Tempel daftar bahan (satu bahan per baris)"
+          hint="Takaran, satuan umum (seperti gr, sdm, siung, secukupnya), dan catatan otomatis dipisahkan ke tiap kolom."
+          :error="bulkIngredientsError"
+        >
+          <textarea
+            :id="id"
+            v-model="bulkIngredientsText"
+            class="field-input"
+            rows="5"
+            placeholder="500 gr daging ayam kampung, potong 8&#10;4 siung bawang putih (cincang halus)&#10;1,5 sdm kecap manis&#10;Garam secukupnya"
+            :aria-describedby="describedBy"
+            :aria-invalid="invalid || undefined"
+            :disabled="busy"
+          />
+        </FormField>
+
+        <div class="recipe-form__quick-cat-actions">
+          <button
+            type="button"
+            class="btn-app btn-app--primary"
+            :disabled="busy"
+            @click="applyBulkIngredients"
+          >
+            Masukkan ke daftar bahan
+          </button>
+          <button
+            type="button"
+            class="btn-app btn-app--ghost"
+            :disabled="busy"
+            @click="showBulkIngredients = false"
+          >
+            Batal
+          </button>
         </div>
       </div>
 
@@ -538,6 +741,7 @@ function handleSubmit(): void {
                 <input
                   :id="id"
                   v-model="row.ingredientName"
+                  data-ingredient-name-input="true"
                   type="text"
                   class="field-input"
                   maxlength="120"
@@ -545,6 +749,7 @@ function handleSubmit(): void {
                   :aria-describedby="describedBy"
                   :aria-invalid="invalid || undefined"
                   :disabled="busy"
+                  @keydown.enter.prevent="handleIngredientEnterKey(index)"
                 />
               </FormField>
             </div>
@@ -558,22 +763,41 @@ function handleSubmit(): void {
                 min="0"
                 step="any"
                 class="field-input"
-                placeholder="500"
+                :placeholder="isApproximateUnit(resolveRowUnit(row)) ? 'Opsional' : '500'"
                 :disabled="busy"
+                @keydown.enter.prevent="handleIngredientEnterKey(index)"
               />
             </FormField>
 
             <FormField v-slot="{ id }" :label="`Satuan ${index + 1}`">
-              <input
-                :id="id"
-                v-model="row.unit"
-                type="text"
-                class="field-input"
-                maxlength="40"
-                placeholder="gram / sdm / siung"
-                :disabled="busy"
-              />
+              <select :id="id" v-model="row.unitSelect" class="field-input" :disabled="busy">
+                <option value="">Tanpa satuan</option>
+                <optgroup v-for="group in RECIPE_UNIT_GROUPS" :key="group.label" :label="group.label">
+                  <option v-for="opt in group.options" :key="opt.value" :value="opt.value">
+                    {{ opt.label }}
+                  </option>
+                </optgroup>
+                <option :value="CUSTOM_UNIT_SELECT_VALUE">Satuan lain (ketik sendiri)</option>
+              </select>
             </FormField>
+
+            <div
+              v-if="row.unitSelect === CUSTOM_UNIT_SELECT_VALUE"
+              class="recipe-form__custom-unit"
+            >
+              <FormField v-slot="{ id }" :label="`Satuan khusus bahan ${index + 1}`">
+                <input
+                  :id="id"
+                  v-model="row.customUnit"
+                  type="text"
+                  class="field-input"
+                  maxlength="40"
+                  placeholder="Contoh: loyang atau mangkuk"
+                  :disabled="busy"
+                  @keydown.enter.prevent="handleIngredientEnterKey(index)"
+                />
+              </FormField>
+            </div>
 
             <div class="recipe-form__ingredient-notes">
               <FormField v-slot="{ id }" :label="`Catatan bahan ${index + 1} (opsional)`">
@@ -585,6 +809,7 @@ function handleSubmit(): void {
                   maxlength="120"
                   placeholder="Contoh: potong 8 bagian atau cincang halus"
                   :disabled="busy"
+                  @keydown.enter.prevent="handleIngredientEnterKey(index)"
                 />
               </FormField>
             </div>
@@ -603,8 +828,58 @@ function handleSubmit(): void {
     <section class="card-surface recipe-form__section" aria-labelledby="section-steps-heading">
       <div class="recipe-form__section-head">
         <div>
-          <h2 id="section-steps-heading">Langkah memasak</h2>
+          <h2 id="section-steps-heading">Langkah memasak ({{ steps.length }})</h2>
           <p class="recipe-form__section-sub">Tulis tahapan memasak secara berurutan agar mudah diikuti di dapur.</p>
+        </div>
+
+        <button
+          type="button"
+          class="btn-app btn-app--ghost"
+          :aria-expanded="showBulkSteps"
+          :disabled="busy"
+          @click="showBulkSteps = !showBulkSteps"
+        >
+          <ClipboardPaste :size="18" aria-hidden="true" />
+          <span>{{ showBulkSteps ? 'Tutup tempel cepat' : 'Tempel daftar langkah' }}</span>
+        </button>
+      </div>
+
+      <div v-if="showBulkSteps" class="recipe-form__bulk-box">
+        <FormField
+          v-slot="{ id, describedBy, invalid }"
+          label="Tempel langkah memasak (satu langkah per baris)"
+          hint="Nomor urut di awal baris (seperti 1. atau Langkah 1:) otomatis dirapikan."
+          :error="bulkStepsError"
+        >
+          <textarea
+            :id="id"
+            v-model="bulkStepsText"
+            class="field-input"
+            rows="5"
+            placeholder="1. Rebus ayam bersama daun salam selama 25 menit.&#10;2. Tumis bumbu halus hingga harum lalu masukkan ke kuah."
+            :aria-describedby="describedBy"
+            :aria-invalid="invalid || undefined"
+            :disabled="busy"
+          />
+        </FormField>
+
+        <div class="recipe-form__quick-cat-actions">
+          <button
+            type="button"
+            class="btn-app btn-app--primary"
+            :disabled="busy"
+            @click="applyBulkSteps"
+          >
+            Masukkan ke daftar langkah
+          </button>
+          <button
+            type="button"
+            class="btn-app btn-app--ghost"
+            :disabled="busy"
+            @click="showBulkSteps = false"
+          >
+            Batal
+          </button>
         </div>
       </div>
 
@@ -657,6 +932,7 @@ function handleSubmit(): void {
             <textarea
               :id="id"
               v-model="step.instruction"
+              data-step-instruction-input="true"
               class="field-input recipe-form__short-textarea"
               rows="3"
               maxlength="1000"
@@ -695,6 +971,11 @@ function handleSubmit(): void {
       </FormField>
     </section>
 
+    <p v-if="hasValidationSummary" class="recipe-form__banner-error" role="alert">
+      <CircleAlert :size="16" aria-hidden="true" />
+      <span>Periksa kembali kolom bertanda merah sebelum menyimpan resep.</span>
+    </p>
+
     <div class="recipe-form__footer">
       <button type="button" class="btn-app btn-app--ghost" :disabled="busy" @click="emit('cancel')">
         Batal
@@ -726,9 +1007,9 @@ function handleSubmit(): void {
 .recipe-form__section-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 
 .recipe-form__section-sub {
@@ -754,15 +1035,20 @@ function handleSubmit(): void {
   align-self: flex-start;
 }
 
-.recipe-form__quick-cat-box {
+.recipe-form__quick-cat-box,
+.recipe-form__bulk-box {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  margin-top: var(--space-2);
-  padding: var(--space-3);
+  padding: var(--space-4);
   background: var(--color-surface-muted);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
+}
+
+.recipe-form__quick-cat-box {
+  margin-top: var(--space-2);
+  padding: var(--space-3);
 }
 
 .recipe-form__quick-cat-actions {
@@ -882,6 +1168,7 @@ function handleSubmit(): void {
   }
 
   .recipe-form__ingredient-name,
+  .recipe-form__custom-unit,
   .recipe-form__ingredient-notes {
     grid-column: 1 / -1;
   }
@@ -909,6 +1196,7 @@ function handleSubmit(): void {
     grid-column: auto;
   }
 
+  .recipe-form__custom-unit,
   .recipe-form__ingredient-notes {
     grid-column: 1 / -1;
   }

@@ -1,16 +1,55 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, ChefHat, Clock, Heart, Pencil, RotateCcw, Trash2, Users } from 'lucide-vue-next'
+import {
+  ArrowLeft,
+  Check,
+  ChefHat,
+  ClipboardCopy,
+  Clock,
+  Heart,
+  Minus,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Sun,
+  Trash2,
+  Users
+} from 'lucide-vue-next'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import { useToast } from '@/composables/useToast'
 import { useHouseholdStore } from '@/modules/household/stores/household'
+import {
+  buildIngredientsClipboardText,
+  formatKitchenNumber,
+  formatScaledIngredientQuantity,
+  isApproximateUnit,
+  roundKitchenQuantity
+} from '@/modules/recipes/services/recipeKitchenService'
 import { totalMinutesOf } from '@/modules/recipes/services/recipeService'
 import { useRecipesStore } from '@/modules/recipes/stores/recipes'
-import { RECIPE_DIFFICULTY_LABELS, type RecipeDetail, type RecipeIngredient } from '@/modules/recipes/types/recipe'
+import {
+  RECIPE_DIFFICULTY_LABELS,
+  type RecipeDetail,
+  type RecipeIngredient
+} from '@/modules/recipes/types/recipe'
+
+interface WakeLockSentinelLike {
+  released: boolean
+  release: () => Promise<void>
+  addEventListener: (type: 'release', listener: () => void) => void
+}
+
+interface NavigatorWithWakeLock {
+  wakeLock?: {
+    request: (type: 'screen') => Promise<WakeLockSentinelLike>
+  }
+}
+
+const MULTIPLIER_PRESETS = [0.5, 1, 2, 3] as const
 
 const route = useRoute()
 const router = useRouter()
@@ -29,7 +68,94 @@ const deleting = ref(false)
 const checkedIngredientIds = ref<Set<string>>(new Set())
 const checkedStepIds = ref<Set<string>>(new Set())
 
+const targetServings = ref<number | null>(null)
+const fallbackMultiplier = ref<number>(1)
+const copiedRecently = ref(false)
+let copyResetTimer: ReturnType<typeof setTimeout> | null = null
+
+const wakeLockSupported = ref(false)
+const wakeLockActive = ref(false)
+const wakeLockDesired = ref(false)
+let wakeLockSentinel: WakeLockSentinelLike | null = null
+
 const recipeId = computed(() => String(route.params.id ?? ''))
+
+async function releaseWakeLock(): Promise<void> {
+  if (!wakeLockSentinel) {
+    wakeLockActive.value = false
+    return
+  }
+  const current = wakeLockSentinel
+  wakeLockSentinel = null
+  wakeLockActive.value = false
+  try {
+    if (!current.released) {
+      await current.release()
+    }
+  } catch {
+    // Pelepasan kunci layar bersifat best-effort saat halaman ditutup.
+  }
+}
+
+async function acquireWakeLock(silent = false): Promise<void> {
+  const nav = navigator as unknown as NavigatorWithWakeLock
+  if (!nav.wakeLock) return
+
+  try {
+    const sentinel = await nav.wakeLock.request('screen')
+    wakeLockSentinel = sentinel
+    wakeLockActive.value = true
+    sentinel.addEventListener('release', () => {
+      if (wakeLockSentinel === sentinel) {
+        wakeLockSentinel = null
+        wakeLockActive.value = false
+      }
+    })
+    if (!silent) {
+      toast.success('Layar dijaga tetap menyala selama halaman resep ini terbuka.')
+    }
+  } catch {
+    wakeLockDesired.value = false
+    wakeLockActive.value = false
+    if (!silent) {
+      toast.error('Kunci layar belum dapat diaktifkan pada perangkat ini.')
+    }
+  }
+}
+
+async function toggleWakeLock(): Promise<void> {
+  if (wakeLockDesired.value || wakeLockActive.value) {
+    wakeLockDesired.value = false
+    await releaseWakeLock()
+    toast.success('Mode layar tetap menyala dimatikan.')
+    return
+  }
+
+  wakeLockDesired.value = true
+  await acquireWakeLock(false)
+}
+
+function handleVisibilityChange(): void {
+  if (wakeLockDesired.value && document.visibilityState === 'visible' && !wakeLockActive.value) {
+    void acquireWakeLock(true)
+  }
+}
+
+onMounted(() => {
+  const nav = navigator as unknown as NavigatorWithWakeLock
+  wakeLockSupported.value = typeof navigator !== 'undefined' && Boolean(nav.wakeLock)
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
+  if (copyResetTimer) {
+    clearTimeout(copyResetTimer)
+    copyResetTimer = null
+  }
+  wakeLockDesired.value = false
+  void releaseWakeLock()
+})
 
 async function loadDetail(): Promise<void> {
   const id = recipeId.value.trim()
@@ -43,6 +169,7 @@ async function loadDetail(): Promise<void> {
   errorMessage.value = null
   checkedIngredientIds.value = new Set()
   checkedStepIds.value = new Set()
+  fallbackMultiplier.value = 1
 
   try {
     const tasks: Promise<unknown>[] = []
@@ -52,7 +179,9 @@ async function loadDetail(): Promise<void> {
     const detailPromise = recipesStore.fetchRecipeDetail(id)
     tasks.push(detailPromise)
     await Promise.all(tasks)
-    recipe.value = await detailPromise
+    const fetched = await detailPromise
+    recipe.value = fetched
+    targetServings.value = fetched?.servings ?? null
   } catch (err) {
     errorMessage.value = err instanceof Error ? err.message : 'Gagal memuat detail resep.'
   } finally {
@@ -78,9 +207,40 @@ const coverUrl = computed(() =>
 
 const totalMinutes = computed(() => (recipe.value ? totalMinutesOf(recipe.value) : null))
 
+const hasScalableIngredients = computed(() =>
+  Boolean(recipe.value?.ingredients.some((item) => item.quantity !== null))
+)
+
+const scaleFactor = computed<number>(() => {
+  const base = recipe.value?.servings
+  if (base !== null && base !== undefined && base > 0 && targetServings.value !== null) {
+    return targetServings.value / base
+  }
+  return fallbackMultiplier.value
+})
+
+const isScaled = computed(() => Math.abs(scaleFactor.value - 1) > 0.001)
+
 const hasCheckedProgress = computed(
   () => checkedIngredientIds.value.size > 0 || checkedStepIds.value.size > 0
 )
+
+function adjustServings(direction: -1 | 1): void {
+  const current = targetServings.value ?? recipe.value?.servings ?? null
+  if (current === null) return
+
+  const useHalfStep =
+    current < 2 || current % 1 !== 0 || (direction === -1 && current <= 2)
+  const delta = (useHalfStep ? 0.5 : 1) * direction
+  const next = roundKitchenQuantity(current + delta)
+  if (next < 0.5 || next > 200) return
+  targetServings.value = next
+}
+
+function resetScale(): void {
+  targetServings.value = recipe.value?.servings ?? null
+  fallbackMultiplier.value = 1
+}
 
 function formatMinutes(minutes: number): string {
   if (minutes < 60) return `${minutes} menit`
@@ -89,15 +249,40 @@ function formatMinutes(minutes: number): string {
   return rest > 0 ? `${hours} jam ${rest} menit` : `${hours} jam`
 }
 
+function isTrailingApproximateOnly(item: RecipeIngredient): boolean {
+  return item.quantity === null && isApproximateUnit(item.unit)
+}
+
 function formatIngredientQuantity(item: RecipeIngredient): string {
-  const parts: string[] = []
-  if (item.quantity !== null) {
-    parts.push(String(item.quantity))
+  if (isTrailingApproximateOnly(item)) return ''
+  return formatScaledIngredientQuantity(item, scaleFactor.value)
+}
+
+async function handleCopyIngredients(): Promise<void> {
+  if (!recipe.value) return
+  if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
+    toast.error('Browser tidak mendukung penyalinan otomatis ke papan klip.')
+    return
   }
-  if (item.unit) {
-    parts.push(item.unit)
+
+  const text = buildIngredientsClipboardText({
+    title: recipe.value.title,
+    servings: recipe.value.servings,
+    scaleFactor: scaleFactor.value,
+    ingredients: recipe.value.ingredients
+  })
+
+  try {
+    await navigator.clipboard.writeText(text)
+    copiedRecently.value = true
+    if (copyResetTimer) clearTimeout(copyResetTimer)
+    copyResetTimer = setTimeout(() => {
+      copiedRecently.value = false
+    }, 2000)
+    toast.success('Daftar bahan disalin ke papan klip.')
+  } catch {
+    toast.error('Gagal menyalin daftar bahan.')
   }
-  return parts.join(' ')
 }
 
 function toggleIngredientCheck(id: string): void {
@@ -205,6 +390,19 @@ async function handleConfirmDelete(): Promise<void> {
 
           <div class="recipe-detail__actions">
             <button
+              v-if="wakeLockSupported"
+              type="button"
+              class="btn-app btn-app--ghost"
+              :class="{ 'is-awake': wakeLockActive }"
+              :aria-pressed="wakeLockActive"
+              @click="toggleWakeLock"
+            >
+              <!-- Ikon matahari menandakan mode layar aktif agar tidak redup saat memasak -->
+              <Sun :size="18" aria-hidden="true" />
+              <span>{{ wakeLockActive ? 'Layar terjaga nyala' : 'Jaga layar nyala' }}</span>
+            </button>
+
+            <button
               type="button"
               class="btn-app btn-app--ghost"
               :class="{ 'is-favorite': recipe.isFavorite }"
@@ -278,10 +476,10 @@ async function handleConfirmDelete(): Promise<void> {
           </div>
 
           <div v-if="recipe.servings !== null" class="recipe-detail__stat">
-            <dt>Porsi</dt>
+            <dt>Porsi dasar</dt>
             <dd>
               <Users :size="16" aria-hidden="true" />
-              <span>{{ recipe.servings }} porsi</span>
+              <span>{{ formatKitchenNumber(recipe.servings) }} porsi</span>
             </dd>
           </div>
         </dl>
@@ -299,7 +497,10 @@ async function handleConfirmDelete(): Promise<void> {
       </figure>
 
       <div v-if="hasCheckedProgress" class="recipe-detail__progress-bar">
-        <span>Sebagian bahan atau langkah sudah ditandai selesai untuk sesi memasak ini.</span>
+        <span>
+          Bahan siap: <strong>{{ checkedIngredientIds.size }}/{{ recipe.ingredients.length }}</strong>
+          · Langkah selesai: <strong>{{ checkedStepIds.size }}/{{ recipe.steps.length }}</strong>
+        </span>
         <button type="button" class="text-link" @click="resetCookingChecks">
           <RotateCcw :size="16" aria-hidden="true" />
           <span>Bersihkan tanda</span>
@@ -308,9 +509,85 @@ async function handleConfirmDelete(): Promise<void> {
 
       <div class="recipe-detail__workspace">
         <section class="card-surface recipe-detail__panel" aria-labelledby="ingredients-heading">
-          <div class="recipe-detail__panel-head">
-            <h2 id="ingredients-heading">Bahan-bahan ({{ recipe.ingredients.length }})</h2>
-            <p class="recipe-detail__panel-hint">Centang bahan yang sudah siap di meja dapur.</p>
+          <div class="recipe-detail__panel-head-row">
+            <div class="recipe-detail__panel-head">
+              <h2 id="ingredients-heading">Bahan-bahan ({{ recipe.ingredients.length }})</h2>
+              <p class="recipe-detail__panel-hint">Centang bahan yang sudah siap di meja dapur.</p>
+            </div>
+
+            <button
+              type="button"
+              class="btn-app btn-app--ghost recipe-detail__copy-btn"
+              @click="handleCopyIngredients"
+            >
+              <Check v-if="copiedRecently" :size="16" aria-hidden="true" />
+              <ClipboardCopy v-else :size="16" aria-hidden="true" />
+              <span>{{ copiedRecently ? 'Tersalin' : 'Salin bahan' }}</span>
+            </button>
+          </div>
+
+          <div
+            v-if="hasScalableIngredients"
+            class="recipe-detail__scaler"
+            role="group"
+            aria-label="Penyesuai takaran porsi"
+          >
+            <template v-if="recipe.servings !== null && targetServings !== null">
+              <div class="recipe-detail__scaler-main">
+                <span class="recipe-detail__scaler-label">Sesuaikan porsi:</span>
+                <div class="recipe-detail__stepper">
+                  <button
+                    type="button"
+                    class="btn-app btn-app--ghost recipe-detail__step-btn"
+                    :disabled="targetServings <= 0.5"
+                    aria-label="Kurangi jumlah porsi"
+                    @click="adjustServings(-1)"
+                  >
+                    <Minus :size="16" aria-hidden="true" />
+                  </button>
+                  <output class="recipe-detail__scaler-value" aria-live="polite">
+                    {{ formatKitchenNumber(targetServings) }} porsi
+                  </output>
+                  <button
+                    type="button"
+                    class="btn-app btn-app--ghost recipe-detail__step-btn"
+                    :disabled="targetServings >= 200"
+                    aria-label="Tambah jumlah porsi"
+                    @click="adjustServings(1)"
+                  >
+                    <Plus :size="16" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            </template>
+
+            <template v-else>
+              <div class="recipe-detail__scaler-main">
+                <span class="recipe-detail__scaler-label">Kalikan takaran:</span>
+                <div class="recipe-detail__multiplier-row">
+                  <button
+                    v-for="mult in MULTIPLIER_PRESETS"
+                    :key="mult"
+                    type="button"
+                    class="recipe-detail__mult-chip"
+                    :class="{ 'is-selected': fallbackMultiplier === mult }"
+                    :aria-pressed="fallbackMultiplier === mult"
+                    @click="fallbackMultiplier = mult"
+                  >
+                    {{ formatKitchenNumber(mult) }}x
+                  </button>
+                </div>
+              </div>
+            </template>
+
+            <div v-if="isScaled" class="recipe-detail__scaler-note">
+              <span>
+                Takaran ditampilkan {{ formatKitchenNumber(scaleFactor) }}x dari resep asli.
+              </span>
+              <button type="button" class="text-link recipe-detail__reset-scale" @click="resetScale">
+                Kembalikan takaran asli
+              </button>
+            </div>
           </div>
 
           <ul class="recipe-detail__ingredient-list">
@@ -331,6 +608,9 @@ async function handleConfirmDelete(): Promise<void> {
                     {{ formatIngredientQuantity(item) }}
                   </strong>
                   <span>{{ item.ingredientName }}</span>
+                  <span v-if="isTrailingApproximateOnly(item)" class="recipe-detail__approx-unit">
+                    · {{ item.unit }}
+                  </span>
                   <small v-if="item.notes" class="recipe-detail__ing-note">({{ item.notes }})</small>
                 </span>
               </label>
@@ -433,6 +713,13 @@ async function handleConfirmDelete(): Promise<void> {
   gap: var(--space-2);
 }
 
+.recipe-detail__actions .is-awake {
+  color: var(--color-on-primary);
+  background: var(--color-primary-strong);
+  border-width: 2px;
+  border-color: var(--color-primary-active);
+}
+
 .recipe-detail__actions .is-favorite {
   color: var(--color-danger-strong);
   background: var(--color-danger-soft);
@@ -533,6 +820,18 @@ async function handleConfirmDelete(): Promise<void> {
   gap: var(--space-4);
 }
 
+.recipe-detail__panel-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.recipe-detail__copy-btn {
+  padding-inline: var(--space-3);
+}
+
 .recipe-detail__panel-head h2,
 .recipe-detail__notes h2 {
   font-size: var(--text-lg);
@@ -542,6 +841,105 @@ async function handleConfirmDelete(): Promise<void> {
   margin-top: 2px;
   font-size: var(--text-xs);
   color: var(--color-text-muted);
+}
+
+.recipe-detail__scaler {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.recipe-detail__scaler-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.recipe-detail__scaler-label {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--color-heading);
+}
+
+.recipe-detail__stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.recipe-detail__step-btn {
+  min-width: var(--touch-target);
+  padding-inline: var(--space-2);
+}
+
+.recipe-detail__scaler-value {
+  min-width: 4.5rem;
+  text-align: center;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--color-heading);
+}
+
+.recipe-detail__multiplier-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.recipe-detail__mult-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  padding-inline: var(--space-3);
+  font: 700 var(--text-xs) / 1.2 var(--font-body);
+  color: var(--color-heading);
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  transition:
+    background-color var(--duration-fast),
+    border-color var(--duration-fast),
+    transform var(--duration-fast);
+}
+
+.recipe-detail__mult-chip:hover {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary-strong);
+}
+
+.recipe-detail__mult-chip:active {
+  transform: translateY(1px);
+}
+
+.recipe-detail__mult-chip.is-selected {
+  color: var(--color-on-primary);
+  background: var(--color-primary-strong);
+  border-width: 2px;
+  border-color: var(--color-primary-active);
+}
+
+.recipe-detail__scaler-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.recipe-detail__reset-scale {
+  font-size: var(--text-xs);
 }
 
 .recipe-detail__ingredient-list {
@@ -587,6 +985,12 @@ async function handleConfirmDelete(): Promise<void> {
 }
 
 .recipe-detail__qty {
+  color: var(--color-primary-strong);
+}
+
+.recipe-detail__approx-unit {
+  font-size: var(--text-sm);
+  font-weight: 700;
   color: var(--color-primary-strong);
 }
 
@@ -691,7 +1095,7 @@ async function handleConfirmDelete(): Promise<void> {
 /* Tahap 3: Desktop */
 @media (min-width: 960px) {
   .recipe-detail__workspace {
-    grid-template-columns: minmax(19rem, 0.9fr) minmax(0, 1.45fr);
+    grid-template-columns: minmax(19rem, 0.95fr) minmax(0, 1.4fr);
   }
 }
 </style>
