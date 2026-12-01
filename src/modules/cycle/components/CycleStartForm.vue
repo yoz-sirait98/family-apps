@@ -48,27 +48,30 @@ function onSubmit(): void {
       <p>{{ props.message }}</p>
 
       <form class="start-form" @submit.prevent="onSubmit">
-        <div class="start-field">
-          <label class="start-label" :for="dateId">Tanggal mulai haid</label>
-          <input
-            :id="dateId"
-            v-model="date"
-            type="date"
-            class="start-input"
-            :max="maxDate"
-            :min="minDate"
-            :aria-invalid="error ? 'true' : undefined"
-            :aria-describedby="error ? `${dateId}-error` : undefined"
-            required
-          />
-          <p v-if="selectedLabel" class="start-selected">{{ selectedLabel }}</p>
-          <p v-if="error" :id="`${dateId}-error`" class="start-error" role="alert">{{ error }}</p>
+        <div class="start-row">
+          <div class="start-field">
+            <label class="start-label" :for="dateId">Tanggal mulai haid</label>
+            <input
+              :id="dateId"
+              v-model="date"
+              type="date"
+              class="start-input"
+              :max="maxDate"
+              :min="minDate"
+              :aria-invalid="error ? 'true' : undefined"
+              :aria-describedby="error ? `${dateId}-error` : undefined"
+              required
+            />
+          </div>
+
+          <button type="submit" class="btn-app btn-app--primary" :disabled="saving">
+            <CalendarPlus :size="18" aria-hidden="true" />
+            <span>{{ saving ? 'Menyimpan...' : 'Simpan hari pertama haid' }}</span>
+          </button>
         </div>
 
-        <button type="submit" class="btn-app btn-app--primary" :disabled="saving">
-          <CalendarPlus :size="18" aria-hidden="true" />
-          <span>{{ saving ? 'Menyimpan...' : 'Simpan hari pertama haid' }}</span>
-        </button>
+        <p v-if="selectedLabel" class="start-selected">{{ selectedLabel }}</p>
+        <p v-if="error" :id="`${dateId}-error`" class="start-error" role="alert">{{ error }}</p>
       </form>
     </div>
   </section>
@@ -96,10 +99,18 @@ function onSubmit(): void {
 
 .start-form {
   display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-4);
+}
+
+/* Baris ini menyelaraskan tombol dengan tepi bawah input tanggal, bukan
+   dengan teks bantuan di bawahnya, agar tombol tidak turun sendiri. */
+.start-row {
+  display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--space-3);
-  margin-top: var(--space-4);
 }
 
 .start-field {
@@ -142,5 +153,13 @@ function onSubmit(): void {
   font-size: var(--text-xs);
   font-weight: 700;
   color: var(--color-danger);
+}
+
+/* Di ponsel sempit tombol turun ke baris berikutnya dan mengisi lebar penuh
+   agar target sentuh tetap nyaman. */
+@media (max-width: 479px) {
+  .start-row .btn-app {
+    flex: 1 1 100%;
+  }
 }
 </style>
