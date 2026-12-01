@@ -27,7 +27,7 @@ export default defineConfig(({ mode }) => {
           name: 'Family Apps',
           short_name: 'Family',
           lang: 'id',
-          description: 'Aplikasi pribadi untuk membantu keluarga mengelola resep, olahraga, dan kegiatan sehari-hari.',
+          description: 'Aplikasi privat keluarga untuk resep, workout, stok kulkas, dan siklus haid.',
           theme_color: '#f7f8fa',
           background_color: '#f7f8fa',
           display: 'standalone',
