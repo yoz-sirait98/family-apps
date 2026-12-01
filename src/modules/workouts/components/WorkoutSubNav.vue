@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { ClipboardList, Dumbbell } from 'lucide-vue-next'
+import { ClipboardList, Dumbbell, Sparkles } from 'lucide-vue-next'
 
 const route = useRoute()
 
 const tabs = computed(() => [
   {
     key: 'plans',
-    label: 'Program Latihan',
+    label: 'Program',
     to: '/workout',
     icon: ClipboardList,
     active:
@@ -22,6 +22,13 @@ const tabs = computed(() => [
     to: '/workout/exercises',
     icon: Dumbbell,
     active: route.name === 'workout-exercises' || route.path.startsWith('/workout/exercises')
+  },
+  {
+    key: 'ai',
+    label: 'AI Coach',
+    to: '/workout/ai',
+    icon: Sparkles,
+    active: route.name === 'workout-ai' || route.path.startsWith('/workout/ai')
   }
 ])
 </script>
@@ -45,7 +52,7 @@ const tabs = computed(() => [
 <style scoped>
 .workout-tabs {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-1);
   padding: var(--space-1);
   margin-bottom: var(--space-5);
@@ -58,10 +65,10 @@ const tabs = computed(() => [
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
   min-height: var(--touch-target);
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--text-sm);
+  padding: var(--space-2);
+  font-size: var(--text-xs);
   font-weight: 600;
   color: var(--color-text-muted);
   border-radius: var(--radius-md);
@@ -85,11 +92,13 @@ const tabs = computed(() => [
 @media (min-width: 640px) {
   .workout-tabs {
     display: inline-grid;
-    min-width: 22rem;
+    min-width: 25rem;
   }
 
   .workout-tab {
+    gap: var(--space-2);
     padding: var(--space-2) var(--space-4);
+    font-size: var(--text-sm);
   }
 }
 </style>

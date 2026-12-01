@@ -77,6 +77,12 @@ export const router = createRouter({
       meta: { title: 'Pustaka Gerakan' }
     },
     {
+      path: '/workout/ai',
+      name: 'workout-ai',
+      component: () => import('@/modules/workouts/pages/WorkoutAiPage.vue'),
+      meta: { title: 'AI Workout Coach' }
+    },
+    {
       path: '/workout/plans/new',
       name: 'workout-plan-create',
       component: () => import('@/modules/workouts/pages/WorkoutPlanEditorPage.vue'),

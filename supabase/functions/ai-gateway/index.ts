@@ -488,6 +488,194 @@ function normalizeRecipeDraft(raw: RawRecipeDraft) {
   }
 }
 
+const VALID_EXERCISE_TYPES = new Set(['reps_weight', 'reps_only', 'duration'])
+
+const WORKOUT_EXERCISES_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    exercises: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          name: { type: 'STRING' },
+          exerciseType: { type: 'STRING', enum: ['reps_weight', 'reps_only', 'duration'] },
+          muscleGroup: { type: 'STRING', nullable: true },
+          equipment: { type: 'STRING', nullable: true },
+          description: { type: 'STRING', nullable: true },
+          instructions: { type: 'STRING', nullable: true },
+          defaultDurationSeconds: { type: 'INTEGER', nullable: true }
+        },
+        required: ['name', 'exerciseType', 'instructions']
+      }
+    }
+  },
+  required: ['exercises']
+}
+
+const WORKOUT_PLAN_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    plan: {
+      type: 'OBJECT',
+      properties: {
+        name: { type: 'STRING' },
+        goal: { type: 'STRING' },
+        estimatedDurationMinutes: { type: 'INTEGER' },
+        description: { type: 'STRING' },
+        safetyNote: { type: 'STRING', nullable: true },
+        items: {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              existingExerciseId: { type: 'STRING', nullable: true },
+              exerciseName: { type: 'STRING' },
+              exerciseType: { type: 'STRING', enum: ['reps_weight', 'reps_only', 'duration'] },
+              muscleGroup: { type: 'STRING', nullable: true },
+              equipment: { type: 'STRING', nullable: true },
+              instructions: { type: 'STRING', nullable: true },
+              setsCount: { type: 'INTEGER' },
+              repsCount: { type: 'INTEGER', nullable: true },
+              durationSeconds: { type: 'INTEGER', nullable: true },
+              restSeconds: { type: 'INTEGER', nullable: true },
+              targetWeightKg: { type: 'NUMBER', nullable: true },
+              notes: { type: 'STRING', nullable: true }
+            },
+            required: ['exerciseName', 'exerciseType', 'setsCount']
+          }
+        }
+      },
+      required: ['name', 'goal', 'estimatedDurationMinutes', 'description', 'items']
+    }
+  },
+  required: ['plan']
+}
+
+function asPositiveInt(val: unknown, fallback: number | null): number | null {
+  if (typeof val === 'number' && Number.isFinite(val) && val >= 1) {
+    return Math.round(val)
+  }
+  return fallback
+}
+
+function asNonNegativeInt(val: unknown, fallback: number | null): number | null {
+  if (typeof val === 'number' && Number.isFinite(val) && val >= 0) {
+    return Math.round(val)
+  }
+  return fallback
+}
+
+interface RawWorkoutPlanDraft {
+  name?: unknown
+  goal?: unknown
+  estimatedDurationMinutes?: unknown
+  description?: unknown
+  safetyNote?: unknown
+  items?: unknown
+}
+
+function normalizeWorkoutPlanDraft(
+  raw: RawWorkoutPlanDraft,
+  knownExerciseMap: Map<string, { id: string; name: string; exerciseType: string }>
+) {
+  const items = Array.isArray(raw.items)
+    ? raw.items
+        .slice(0, 25)
+        .map((entry) => {
+          const obj = (entry ?? {}) as Record<string, unknown>
+          const rawName = asNullableString(obj.exerciseName)
+          if (!rawName) return null
+
+          const rawId = asNullableString(obj.existingExerciseId)
+          const matchedKnown =
+            (rawId && knownExerciseMap.get(rawId)) ||
+            Array.from(knownExerciseMap.values()).find(
+              (ex) => ex.name.toLowerCase() === rawName.toLowerCase()
+            ) ||
+            null
+
+          const exerciseType = matchedKnown
+            ? matchedKnown.exerciseType
+            : typeof obj.exerciseType === 'string' && VALID_EXERCISE_TYPES.has(obj.exerciseType)
+              ? obj.exerciseType
+              : 'reps_only'
+
+          const setsCount = asPositiveInt(obj.setsCount, 3) ?? 3
+          const repsCount =
+            exerciseType === 'duration' ? null : (asPositiveInt(obj.repsCount, 10) ?? 10)
+          const durationSeconds =
+            exerciseType === 'duration'
+              ? (asPositiveInt(obj.durationSeconds, 45) ?? 45)
+              : null
+          const restSeconds = asNonNegativeInt(obj.restSeconds, 45)
+          const targetWeightKg =
+            exerciseType === 'reps_weight' ? asNullableNumber(obj.targetWeightKg) : null
+
+          return {
+            existingExerciseId: matchedKnown?.id ?? null,
+            exerciseName: matchedKnown?.name ?? rawName.slice(0, 100),
+            exerciseType,
+            muscleGroup: asNullableString(obj.muscleGroup)?.slice(0, 80) ?? null,
+            equipment: asNullableString(obj.equipment)?.slice(0, 80) ?? null,
+            instructions: asNullableString(obj.instructions)?.slice(0, 600) ?? null,
+            setsCount,
+            repsCount,
+            durationSeconds,
+            restSeconds,
+            targetWeightKg,
+            notes: asNullableString(obj.notes)?.slice(0, 160) ?? null
+          }
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null)
+    : []
+
+  return {
+    name: (asNullableString(raw.name) ?? 'Program Latihan AI').slice(0, 100),
+    goal: asNullableString(raw.goal)?.slice(0, 120) ?? null,
+    estimatedDurationMinutes: asNonNegativeInt(raw.estimatedDurationMinutes, 30),
+    description: asNullableString(raw.description)?.slice(0, 500) ?? null,
+    safetyNote: asNullableString(raw.safetyNote)?.slice(0, 300) ?? null,
+    items
+  }
+}
+
+async function loadKnownExerciseMap(
+  supabase: SupabaseClient,
+  familyId: string
+): Promise<{
+  map: Map<string, { id: string; name: string; exerciseType: string }>
+  promptSummary: string
+}> {
+  const { data } = await supabase
+    .from('exercises')
+    .select('id, name, exercise_type, muscle_group, equipment')
+    .eq('family_id', familyId)
+    .eq('is_archived', false)
+    .order('name', { ascending: true })
+    .limit(80)
+
+  const map = new Map<string, { id: string; name: string; exerciseType: string }>()
+  const lines: string[] = []
+  for (const row of data ?? []) {
+    map.set(row.id, {
+      id: row.id,
+      name: row.name,
+      exerciseType: row.exercise_type
+    })
+    const meta = [row.exercise_type, row.muscle_group, row.equipment].filter(Boolean).join(', ')
+    lines.push(`- id="${row.id}" | ${row.name} (${meta})`)
+  }
+
+  return {
+    map,
+    promptSummary:
+      lines.length > 0
+        ? `Pustaka gerakan keluarga yang sudah tersedia (utamakan memakai existingExerciseId dari daftar ini bila cocok):\n${lines.join('\n')}`
+        : 'Pustaka gerakan keluarga masih kosong (silakan sarankan gerakan baru dengan existingExerciseId = null).'
+  }
+}
+
 // =====================================================================
 // 4. Action Registry & Usage Logging
 // =====================================================================
@@ -798,6 +986,194 @@ const actionHandlers: Record<string, ActionHandler> = {
 
     return {
       data: { recipe },
+      model: result.model,
+      inputTokens: result.inputTokens,
+      outputTokens: result.outputTokens
+    }
+  },
+
+  'workout.generate_exercises': async ({ familyId, payload, supabase }) => {
+    const promptText =
+      typeof payload.promptText === 'string' ? payload.promptText.trim().slice(0, 2000) : ''
+    const requestedCount = asPositiveInt(payload.count, 6) ?? 6
+    const safeCount = Math.min(12, Math.max(1, requestedCount))
+
+    if (!promptText) {
+      throw new GeminiProviderError(
+        'Tuliskan kebutuhan gerakan atau tempel daftar latihan terlebih dahulu.',
+        'INVALID_PAYLOAD',
+        400
+      )
+    }
+
+    const { data: existingRows } = await supabase
+      .from('exercises')
+      .select('name')
+      .eq('family_id', familyId)
+      .eq('is_archived', false)
+      .limit(100)
+
+    const existingLower = new Set(
+      (existingRows ?? []).map((r) => String(r.name ?? '').trim().toLowerCase())
+    )
+
+    const existingHint =
+      existingLower.size > 0
+        ? `Hindari menduplikasi gerakan yang sudah ada di pustaka: ${Array.from(existingLower).slice(0, 40).join(', ')}.`
+        : ''
+
+    const result = await generateGeminiJson<{
+      exercises?: Array<Record<string, unknown>>
+    }>({
+      systemInstruction:
+        'Anda adalah pelatih kebugaran keluarga bersertifikat di Indonesia. Buat daftar gerakan olahraga yang aman, jelas, dan mudah diikuti di rumah atau gym. Pilih exerciseType secara akurat: "reps_weight" (memakai beban/dumbbell/barbell), "reps_only" (bodyweight repetisi), atau "duration" (berbasis waktu seperti plank/stretching/kardio). Tulis instruksi singkat dan aman dalam bahasa Indonesia.',
+      userPrompt: [
+        `Permintaan pengguna (maksimal ${safeCount} gerakan):\n${promptText}`,
+        existingHint
+      ]
+        .filter(Boolean)
+        .join('\n\n'),
+      responseSchema: WORKOUT_EXERCISES_SCHEMA,
+      temperature: 0.35
+    })
+
+    const rawList = Array.isArray(result.data.exercises) ? result.data.exercises : []
+    const exercises = rawList
+      .map((item) => {
+        const name = asNullableString(item.name)?.slice(0, 100)
+        if (!name || existingLower.has(name.toLowerCase())) return null
+        const exerciseType =
+          typeof item.exerciseType === 'string' && VALID_EXERCISE_TYPES.has(item.exerciseType)
+            ? item.exerciseType
+            : 'reps_only'
+        return {
+          name,
+          exerciseType,
+          muscleGroup: asNullableString(item.muscleGroup)?.slice(0, 80) ?? null,
+          equipment: asNullableString(item.equipment)?.slice(0, 80) ?? 'Tanpa alat',
+          description: asNullableString(item.description)?.slice(0, 240) ?? null,
+          instructions: asNullableString(item.instructions)?.slice(0, 600) ?? null,
+          defaultDurationSeconds:
+            exerciseType === 'duration'
+              ? (asPositiveInt(item.defaultDurationSeconds, 45) ?? 45)
+              : null
+        }
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null)
+
+    return {
+      data: { exercises },
+      model: result.model,
+      inputTokens: result.inputTokens,
+      outputTokens: result.outputTokens
+    }
+  },
+
+  'workout.generate_plan': async ({ familyId, payload, supabase }) => {
+    const goal = asNullableString(payload.goal)?.slice(0, 160) ?? 'Kebugaran harian seluruh tubuh'
+    const durationMinutes = Math.min(120, Math.max(10, asPositiveInt(payload.durationMinutes, 30) ?? 30))
+    const level = asNullableString(payload.level)?.slice(0, 60) ?? 'Pemula - Menengah'
+    const equipment = asNullableString(payload.equipment)?.slice(0, 160) ?? 'Tanpa alat (Bodyweight)'
+    const memberName = asNullableString(payload.memberName)?.slice(0, 80)
+    const constraints = asNullableString(payload.constraints)?.slice(0, 400)
+
+    const known = await loadKnownExerciseMap(supabase, familyId)
+
+    const userPrompt = [
+      memberName ? `Target peserta: ${memberName}` : 'Target peserta: Keluarga',
+      `Tujuan latihan: ${goal}`,
+      `Target durasi total: sekitar ${durationMinutes} menit`,
+      `Tingkat kemampuan: ${level}`,
+      `Peralatan yang tersedia: ${equipment}`,
+      constraints ? `Catatan / batasan fisik khusus: ${constraints}` : null,
+      known.promptSummary,
+      'Susun 1 program latihan utuh (4–8 gerakan inti sesuai durasi). Utamakan gerakan yang sudah ada di pustaka keluarga (isi existingExerciseId persis dengan UUID-nya) jika sesuai tujuan & peralatan; jika belum ada gerakan yang pas, isi existingExerciseId = null dan lengkapi detail gerakan barunya. Sertakan panduan singkat pemanasan & pendinginan di kolom description serta peringatan keamanan bila relevan di safetyNote.'
+    ]
+      .filter(Boolean)
+      .join('\n')
+
+    const result = await generateGeminiJson<{ plan?: RawWorkoutPlanDraft }>({
+      systemInstruction:
+        'Anda adalah pelatih kebugaran keluarga profesional di Indonesia. Rancang program latihan yang realistis, proporsional terhadap durasi, dan aman (bukan pengganti saran medis). Pastikan parameter tiap gerakan konsisten dengan exerciseType-nya.',
+      userPrompt,
+      responseSchema: WORKOUT_PLAN_SCHEMA,
+      temperature: 0.4
+    })
+
+    const plan = normalizeWorkoutPlanDraft(result.data.plan ?? {}, known.map)
+    if (plan.items.length === 0) {
+      throw new GeminiProviderError(
+        'AI gagal menyusun daftar gerakan untuk program ini. Coba lagi.',
+        'AI_EMPTY_RESPONSE',
+        502
+      )
+    }
+
+    return {
+      data: { plan },
+      model: result.model,
+      inputTokens: result.inputTokens,
+      outputTokens: result.outputTokens
+    }
+  },
+
+  'workout.adapt_plan': async ({ familyId, payload, supabase }) => {
+    const mode = asNullableString(payload.mode) ?? 'quick_15'
+    const customRequest = asNullableString(payload.customRequest)?.slice(0, 300)
+    const currentPlan =
+      payload.currentPlan && typeof payload.currentPlan === 'object'
+        ? (payload.currentPlan as Record<string, unknown>)
+        : null
+
+    if (!currentPlan) {
+      throw new GeminiProviderError(
+        'Data program asal diperlukan untuk membuat variasi.',
+        'INVALID_PAYLOAD',
+        400
+      )
+    }
+
+    const modeInstruction: Record<string, string> = {
+      quick_15:
+        'Buat versi ekspres ±15 menit untuk hari sibuk (pangkas jumlah gerakan/set/istirahat secara cerdas namun tetap efektif).',
+      low_impact:
+        'Buat versi low-impact / ramah sendi & lebih ringan untuk hari pemulihan atau saat tubuh kurang bugar (hindari gerakan melompat/beban berat berlebihan).',
+      progression:
+        'Buat versi peningkatan tantangan bertahap (progressive overload wajar: tambah sedikit repetisi, set, durasi, atau variasi gerakan setingkat lebih menantang).',
+      custom: customRequest || 'Sesuaikan program ini agar lebih bervariasi dan seimbang.'
+    }
+
+    const known = await loadKnownExerciseMap(supabase, familyId)
+
+    const userPrompt = [
+      `Program asal:\n${JSON.stringify(currentPlan).slice(0, 3500)}`,
+      `Instruksi penyesuaian:\n${modeInstruction[mode] ?? modeInstruction.custom}`,
+      customRequest && mode !== 'custom' ? `Catatan tambahan: ${customRequest}` : null,
+      known.promptSummary,
+      'Hasilkan draf program baru dengan nama yang mencerminkan variasinya (mis. tambahan "(15 Menit)" atau "(Low Impact)"). Tetap gunakan existingExerciseId dari pustaka keluarga bila gerakan tersedia.'
+    ]
+      .filter(Boolean)
+      .join('\n\n')
+
+    const result = await generateGeminiJson<{ plan?: RawWorkoutPlanDraft }>({
+      systemInstruction:
+        'Anda adalah pelatih kebugaran keluarga profesional di Indonesia. Modifikasi program latihan secara terukur, aman, dan konsisten dalam bahasa Indonesia.',
+      userPrompt,
+      responseSchema: WORKOUT_PLAN_SCHEMA,
+      temperature: 0.35
+    })
+
+    const plan = normalizeWorkoutPlanDraft(result.data.plan ?? {}, known.map)
+    if (plan.items.length === 0) {
+      throw new GeminiProviderError(
+        'AI gagal membuat variasi program latihan. Coba lagi.',
+        'AI_EMPTY_RESPONSE',
+        502
+      )
+    }
+
+    return {
+      data: { plan },
       model: result.model,
       inputTokens: result.inputTokens,
       outputTokens: result.outputTokens

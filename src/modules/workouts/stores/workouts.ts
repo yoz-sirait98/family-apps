@@ -211,6 +211,45 @@ export const useWorkoutsStore = defineStore('workouts', () => {
     return saved
   }
 
+  async function saveManyExercises(inputs: ExerciseInput[]): Promise<Exercise[]> {
+    const familyId = requireFamilyId()
+    if (inputs.length === 0) return []
+
+    const byLowerName = new Map<string, Exercise>()
+    for (const ex of exercises.value) {
+      byLowerName.set(ex.name.trim().toLowerCase(), ex)
+    }
+
+    const toCreate: ExerciseInput[] = []
+    const seenNewLower = new Set<string>()
+
+    for (const input of inputs) {
+      const err = validateExerciseInput(input)
+      if (err) {
+        throw new Error(err)
+      }
+      const key = input.name.trim().toLowerCase()
+      if (!byLowerName.has(key) && !seenNewLower.has(key)) {
+        seenNewLower.add(key)
+        toCreate.push(input)
+      }
+    }
+
+    if (toCreate.length > 0) {
+      const created = await exerciseRepository.createManyExercises(familyId, toCreate)
+      for (const ex of created) {
+        byLowerName.set(ex.name.trim().toLowerCase(), ex)
+      }
+      exercises.value = [...exercises.value, ...created].sort((a, b) =>
+        a.name.localeCompare(b.name, 'id')
+      )
+    }
+
+    return inputs
+      .map((input) => byLowerName.get(input.name.trim().toLowerCase()))
+      .filter((ex): ex is Exercise => ex !== undefined)
+  }
+
   async function deleteExercise(exerciseId: string): Promise<void> {
     const familyId = requireFamilyId()
     const target = exercises.value.find((e) => e.id === exerciseId) ?? null
@@ -276,6 +315,7 @@ export const useWorkoutsStore = defineStore('workouts', () => {
     renameCategory,
     deleteCategory,
     saveExercise,
+    saveManyExercises,
     deleteExercise,
     getPlanDetail,
     savePlan,

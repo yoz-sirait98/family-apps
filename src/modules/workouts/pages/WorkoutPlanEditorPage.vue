@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowLeft,
   ArrowUp,
@@ -9,14 +10,17 @@ import {
   LoaderCircle,
   Plus,
   Save,
+  Sparkles,
   Trash2
 } from 'lucide-vue-next'
+import AiDraftBanner from '@/components/common/AiDraftBanner.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import FormField from '@/components/common/FormField.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import { useToast } from '@/composables/useToast'
 import { useHouseholdStore } from '@/modules/household/stores/household'
+import { consumePendingAiWorkoutPlan } from '@/modules/workouts/services/workoutAiService'
 import { getExerciseTypeShortLabel } from '@/modules/workouts/services/workoutService'
 import { useWorkoutsStore } from '@/modules/workouts/stores/workouts'
 import type { Exercise, ExerciseType, WorkoutPlanItemInput } from '@/modules/workouts/types/workout'
@@ -38,7 +42,11 @@ const householdStore = useHouseholdStore()
 const workoutsStore = useWorkoutsStore()
 const toast = useToast()
 
-const planId = computed(() => (typeof route.params.id === 'string' ? route.params.id : null))
+const planId = computed(() =>
+  typeof route.params.id === 'string' && route.params.id.trim().length > 0
+    ? route.params.id.trim()
+    : null
+)
 const isEditMode = computed(() => planId.value !== null)
 
 const loadingPage = ref(false)
@@ -46,6 +54,9 @@ const loadError = ref<string | null>(null)
 const saving = ref(false)
 const formError = ref<string | null>(null)
 const selectedExerciseToAdd = ref('')
+const isAiDraft = ref(false)
+const aiRemainingToday = ref<number | null>(null)
+const aiSafetyNote = ref<string | null>(null)
 
 const form = reactive({
   name: '',
@@ -139,6 +150,9 @@ async function loadPageData(): Promise<void> {
     }
 
     if (planId.value) {
+      isAiDraft.value = false
+      aiRemainingToday.value = null
+      aiSafetyNote.value = null
       const detail = await workoutsStore.getPlanDetail(planId.value)
       if (!detail) {
         loadError.value = 'Program latihan tidak ditemukan atau sudah dihapus.'
@@ -163,6 +177,32 @@ async function loadPageData(): Promise<void> {
         targetWeightKg: item.targetWeightKg !== null ? String(item.targetWeightKg) : '',
         notes: item.notes ?? ''
       }))
+    } else {
+      const pendingAi = consumePendingAiWorkoutPlan()
+      if (pendingAi) {
+        isAiDraft.value = true
+        aiRemainingToday.value = pendingAi.remainingToday
+        aiSafetyNote.value = pendingAi.safetyNote
+        form.name = pendingAi.name
+        form.memberId = pendingAi.memberId ?? ''
+        form.goal = pendingAi.goal ?? ''
+        form.estimatedDurationMinutes =
+          pendingAi.estimatedDurationMinutes !== null
+            ? String(pendingAi.estimatedDurationMinutes)
+            : ''
+        form.description = pendingAi.description ?? ''
+        form.isActive = true
+        items.value = pendingAi.items.map((item) => ({
+          key: nextKey(),
+          exerciseId: item.exerciseId,
+          setsCount: item.setsCount !== null ? String(item.setsCount) : '',
+          repsCount: item.repsCount !== null ? String(item.repsCount) : '',
+          durationSeconds: item.durationSeconds !== null ? String(item.durationSeconds) : '',
+          restSeconds: item.restSeconds !== null ? String(item.restSeconds) : '',
+          targetWeightKg: item.targetWeightKg !== null ? String(item.targetWeightKg) : '',
+          notes: item.notes ?? ''
+        }))
+      }
     }
   } catch (err) {
     loadError.value = err instanceof Error ? err.message : 'Gagal memuat formulir program latihan.'
@@ -296,16 +336,34 @@ async function handleSubmit(): Promise<void> {
     <EmptyState
       v-else-if="workoutsStore.exercises.length === 0"
       title="Belum ada gerakan di pustaka"
-      message="Tambahkan minimal satu gerakan di Pustaka Gerakan terlebih dahulu sebelum menyusun program latihan."
+      message="Tambahkan gerakan di Pustaka Gerakan atau minta AI Coach menyusun program beserta gerakannya sekaligus."
       :icon="Dumbbell"
     >
-      <RouterLink to="/workout/exercises" class="btn-app btn-app--primary">
-        <Plus :size="18" aria-hidden="true" />
-        <span>Tambah Gerakan</span>
-      </RouterLink>
+      <div class="empty-actions">
+        <RouterLink to="/workout/exercises" class="btn-app btn-app--ghost">
+          <Plus :size="18" aria-hidden="true" />
+          <span>Tambah Gerakan</span>
+        </RouterLink>
+        <RouterLink to="/workout/ai" class="btn-app btn-app--primary">
+          <Sparkles :size="18" aria-hidden="true" />
+          <span>Susun dengan AI Coach</span>
+        </RouterLink>
+      </div>
     </EmptyState>
 
     <form v-else class="plan-form" @submit.prevent="handleSubmit">
+      <AiDraftBanner
+        v-if="isAiDraft"
+        title="Draf program latihan dari AI siap ditinjau"
+        message="Periksa target set, repetisi/durasi, dan urutan gerakan sebelum menyimpan."
+        :remaining-today="aiRemainingToday"
+      />
+
+      <aside v-if="isAiDraft && aiSafetyNote" class="safety-banner" role="note">
+        <AlertTriangle :size="18" aria-hidden="true" />
+        <p>{{ aiSafetyNote }}</p>
+      </aside>
+
       <p v-if="formError" class="form-error-banner" role="alert">{{ formError }}</p>
 
       <section class="form-card">
@@ -601,6 +659,25 @@ async function handleSubmit(): Promise<void> {
   color: var(--color-danger-strong);
   background: var(--color-danger-soft);
   border: 1px solid var(--color-danger);
+  border-radius: var(--radius-md);
+}
+
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.safety-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-warning-icon);
+  background: var(--tone-butter);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
 }
 

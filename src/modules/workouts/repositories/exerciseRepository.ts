@@ -112,6 +112,34 @@ export const exerciseRepository = {
     return mapExerciseRow(data as ExerciseRow)
   },
 
+  async createManyExercises(familyId: string, inputs: ExerciseInput[]): Promise<Exercise[]> {
+    if (inputs.length === 0) return []
+
+    const rows = inputs.map((input) => ({
+      family_id: familyId,
+      category_id: input.categoryId,
+      name: input.name.trim(),
+      exercise_type: input.exerciseType,
+      description: cleanOptionalText(input.description),
+      instructions: cleanOptionalText(input.instructions),
+      muscle_group: cleanOptionalText(input.muscleGroup),
+      equipment: cleanOptionalText(input.equipment),
+      media_path: null,
+      default_duration_seconds: input.defaultDurationSeconds
+    }))
+
+    const { data, error } = await runWorkoutQuery(
+      () => getSupabase().from('exercises').insert(rows).select(EXERCISE_SELECT),
+      'Gagal menyimpan daftar gerakan latihan.'
+    )
+
+    if (error) {
+      throw mapWorkoutRepositoryError(error, 'Gagal menyimpan daftar gerakan latihan.')
+    }
+
+    return ((data ?? []) as ExerciseRow[]).map(mapExerciseRow)
+  },
+
   async updateExercise(familyId: string, exerciseId: string, input: ExerciseInput): Promise<Exercise> {
     const payload = {
       category_id: input.categoryId,
