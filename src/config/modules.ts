@@ -1,7 +1,7 @@
 import type { Component } from 'vue'
-import { CalendarDays, ChefHat, Dumbbell, House, Settings, ShoppingBasket } from 'lucide-vue-next'
+import { CalendarDays, ChefHat, Dumbbell, HeartPulse, House, Settings, ShoppingBasket } from 'lucide-vue-next'
 
-export type ModuleTone = 'peach' | 'mint' | 'lavender' | 'butter'
+export type ModuleTone = 'peach' | 'mint' | 'lavender' | 'butter' | 'rose'
 
 export interface AppModule {
   key: string
@@ -10,6 +10,8 @@ export interface AppModule {
   icon: Component
   route: string
   tone: ModuleTone
+  /** Label pendek untuk bilah navigasi bawah; memakai title bila kosong. */
+  navLabel?: string
   /** false = tampil sebagai "Segera hadir", tidak bisa dibuka */
   enabled: boolean
 }
@@ -42,6 +44,16 @@ export const modules: AppModule[] = [
     enabled: true
   },
   {
+    key: 'cycle',
+    title: 'Siklus Haid',
+    description: 'Catat haid, gejala, dan perkiraan siklus berikutnya.',
+    icon: HeartPulse,
+    route: '/cycle',
+    tone: 'rose',
+    navLabel: 'Siklus',
+    enabled: true
+  },
+  {
     key: 'calendar',
     title: 'Kalender Keluarga',
     description: 'Catat hari-hari penting bersama.',
@@ -62,7 +74,8 @@ export const modules: AppModule[] = [
 ]
 
 export const homeNavItem: NavItem = { key: 'home', label: 'Beranda', icon: House, route: '/' }
-export const settingsNavItem: NavItem = { key: 'settings', label: 'Pengaturan', icon: Settings, route: '/settings' }
+// Label pendek agar lima item bilah bawah tetap terbaca di layar 320px.
+export const settingsNavItem: NavItem = { key: 'settings', label: 'Setelan', icon: Settings, route: '/settings' }
 
 /**
  * Bilah bawah: Beranda, modul aktif, Pengaturan.
@@ -72,7 +85,7 @@ export const navItems: NavItem[] = [
   homeNavItem,
   ...modules
     .filter((m) => m.enabled)
-    .map((m) => ({ key: m.key, label: m.title, icon: m.icon, route: m.route })),
+    .map((m) => ({ key: m.key, label: m.navLabel ?? m.title, icon: m.icon, route: m.route })),
   settingsNavItem
 ]
 

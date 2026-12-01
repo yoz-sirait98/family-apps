@@ -40,11 +40,20 @@
   --color-success-soft: #e7f4ec;
   --color-warning-icon: #7d6a3e; /* 5.25:1 di surface */
 
+  /* Aksen modul siklus: rose tua dipilih karena penanda haid perlu terbaca jelas
+     tanpa menggeser warna utama aplikasi; semua rasio diuji >= 4.5:1. */
+  --color-cycle: #a63d59; /* 6.12:1 di surface, 5.76:1 di bg, putih di atasnya 6.12:1 */
+  --color-cycle-strong: #8c3349; /* 7.82:1 di surface, 6.90:1 di tone-rose */
+  --color-cycle-active: #732a3d;
+  --color-cycle-soft: #f9eaee;
+  --color-on-cycle: #ffffff;
+
   /* Nada kartu modul; teks --color-text-muted tetap >= 5.51:1 di semuanya */
   --tone-peach: #f7eee8;
   --tone-mint: #eaf2ed;
   --tone-lavender: #efedf6;
   --tone-butter: #f5f2e4;
+  --tone-rose: #f9eef1; /* 5.63:1 untuk teks muted */
 
   /* Tipografi */
   --font-body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;

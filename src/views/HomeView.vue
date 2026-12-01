@@ -237,6 +237,10 @@ const urgentPreviewNames = computed(() =>
   background: var(--tone-butter);
 }
 
+.tone-rose {
+  background: var(--tone-rose);
+}
+
 .module-card.is-soon {
   background: var(--color-surface);
   border-style: dashed;

@@ -95,6 +95,30 @@ export const router = createRouter({
       meta: { title: 'Ubah Program Latihan' }
     },
     {
+      path: '/cycle',
+      name: 'cycle',
+      component: () => import('@/modules/cycle/pages/CycleDashboardPage.vue'),
+      meta: { title: 'Siklus Haid' }
+    },
+    {
+      path: '/cycle/calendar',
+      name: 'cycle-calendar',
+      component: () => import('@/modules/cycle/pages/CycleCalendarPage.vue'),
+      meta: { title: 'Kalender Siklus' }
+    },
+    {
+      path: '/cycle/history',
+      name: 'cycle-history',
+      component: () => import('@/modules/cycle/pages/CycleHistoryPage.vue'),
+      meta: { title: 'Riwayat Siklus' }
+    },
+    {
+      path: '/cycle/settings',
+      name: 'cycle-settings',
+      component: () => import('@/modules/cycle/pages/CycleSettingsPage.vue'),
+      meta: { title: 'Pengaturan Siklus' }
+    },
+    {
       path: '/settings',
       name: 'settings',
       component: () => import('@/modules/household/pages/SettingsPage.vue'),

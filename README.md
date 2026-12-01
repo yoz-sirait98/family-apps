@@ -10,7 +10,7 @@ Aplikasi web privat berbentuk PWA untuk membantu pengelolaan aktivitas rumah tan
 - Browser hanya memakai Supabase Publishable Key melalui repository dan service layer.
 - Perubahan skema database dikelola lewat file SQL berurutan di `supabase/migrations/` dan dijalankan manual melalui Supabase Dashboard SQL Editor tanpa ketergantungan pada Supabase CLI.
 
-## Status Implementasi (Fase 2)
+## Status Implementasi
 
 Fitur yang sudah aktif pada tahap ini:
 - Autentikasi pemilik menggunakan email dan kata sandi dengan alur PKCE (`/#/login`).
@@ -22,8 +22,12 @@ Fitur yang sudah aktif pada tahap ini:
   - Pengelolaan kategori resep per keluarga (tambah, ubah nama, hapus aman).
   - Pembuatan, perubahan, tampilan detail memasak (centang bahan dan langkah), penanda favorit, serta penghapusan resep (`/#/recipes/new`, `/#/recipes/:id`, `/#/recipes/:id/edit`) dengan penyimpanan atomik bahan dan langkah berurutan melalui RPC `save_recipe`.
   - Unggah, kompresi sisi klien, pratinjau, penggantian, dan penghapusan foto sampul resep pada bucket privat Supabase Storage `recipe-images` menggunakan signed URL berumur pendek.
-
-Modul Workout (`/#/workout`) saat ini masih berupa halaman penampung dan akan diimplementasikan pada fase berikutnya.
+- Modul Workout (`/#/workout`): dasbor, pustaka gerakan dengan kategori dan media, serta program latihan berisi urutan gerakan dengan target set, repetisi, durasi, dan beban; penyimpanan program atomik melalui RPC `save_workout_plan`.
+- Modul Siklus Haid (`/#/cycle`) untuk anggota keluarga yang dipilih:
+  - Ringkasan hari siklus, fase (haid, folikuler, masa subur, luteal), perkiraan haid berikutnya beserta rentang keyakinan, dan statistik panjang siklus dari riwayat nyata.
+  - Kalender bulanan yang membedakan hari haid tercatat, perkiraan haid, masa subur, perkiraan ovulasi, dan hari dengan catatan gejala; pencatatan mulai/selesai haid serta gejala harian (aliran, nyeri 0-10, suasana hati, 11 jenis gejala, catatan).
+  - Riwayat haid dengan ubah/hapus, grafik panjang siklus, dan frekuensi gejala; pengaturan panjang siklus serta durasi haid per anggota.
+  - Penyimpanan catatan harian beserta gejalanya secara atomik melalui RPC `save_cycle_day_log` pada migration 008.
 
 ## Persiapan Database & Akun Pemilik di Supabase
 
@@ -32,6 +36,11 @@ Modul Workout (`/#/workout`) saat ini masih berupa halaman penampung dan akan di
    - `supabase/migrations/001_initial_schema.sql`
    - `supabase/migrations/002_hardening.sql` (verifikasi opsional: `supabase/verification/002_verify.sql`)
    - `supabase/migrations/003_recipes_module.sql` (verifikasi opsional: `supabase/verification/003_verify.sql`)
+   - `supabase/migrations/004_authenticated_table_grants.sql`
+   - `supabase/migrations/005_ai_foundation.sql` (verifikasi opsional: `supabase/verification/005_verify.sql`)
+   - `supabase/migrations/006_pantry_module.sql` (verifikasi opsional: `supabase/verification/006_verify.sql`)
+   - `supabase/migrations/007_workout_module.sql` (verifikasi opsional: `supabase/verification/007_verify.sql`)
+   - `supabase/migrations/008_cycle_module.sql` (verifikasi opsional: `supabase/verification/008_verify.sql`)
 3. Buka menu **Authentication > Users**, lalu klik **Add user > Create new user** untuk membuat satu akun pemilik (isi email, kata sandi, dan centang **Auto Confirm User**).
 4. Buka menu **Authentication > Sign In / Providers** (atau **User Signups**), lalu matikan opsi **Allow new users to sign up** (`off`) agar pendaftaran publik tertutup.
 
