@@ -28,6 +28,12 @@ Fitur yang sudah aktif pada tahap ini:
   - Kalender bulanan yang membedakan hari haid tercatat, perkiraan haid, masa subur, perkiraan ovulasi, dan hari dengan catatan gejala; pencatatan mulai/selesai haid serta gejala harian (aliran, nyeri 0-10, suasana hati, 11 jenis gejala, catatan).
   - Riwayat haid dengan ubah/hapus, grafik panjang siklus, dan frekuensi gejala; pengaturan panjang siklus serta durasi haid per anggota.
   - Penyimpanan catatan harian beserta gejalanya secara atomik melalui RPC `save_cycle_day_log` pada migration 008.
+- Modul Kesehatan (`/#/health`, dibuka dari kartu Beranda) untuk anggota keluarga yang dipilih:
+  - Ringkasan profil (golongan darah, alergi, kondisi), pengingat jadwal yang terlambat atau mendekati, obat yang sedang diminum, pengukuran terakhir, dan kunjungan terakhir.
+  - Imunisasi per dosis dengan tanggal pemberian dan jadwal berikutnya; status dihitung dari tanggal, bukan disimpan.
+  - Obat dengan dosis, frekuensi, periode, dan tombol "Hentikan" yang menyimpan riwayat alih-alih menghapus.
+  - Pengukuran berat, tinggi, tekanan darah, dan suhu; kunjungan dokter dengan hasil dan kontrol lanjutan.
+  - Semua catatan terikat ke anggota dan keluarga, dengan RLS pada migration 009.
 
 ## Persiapan Database & Akun Pemilik di Supabase
 
@@ -41,6 +47,7 @@ Fitur yang sudah aktif pada tahap ini:
    - `supabase/migrations/006_pantry_module.sql` (verifikasi opsional: `supabase/verification/006_verify.sql`)
    - `supabase/migrations/007_workout_module.sql` (verifikasi opsional: `supabase/verification/007_verify.sql`)
    - `supabase/migrations/008_cycle_module.sql` (verifikasi opsional: `supabase/verification/008_verify.sql`)
+   - `supabase/migrations/009_health_module.sql` (verifikasi opsional: `supabase/verification/009_verify.sql`)
 3. Buka menu **Authentication > Users**, lalu klik **Add user > Create new user** untuk membuat satu akun pemilik (isi email, kata sandi, dan centang **Auto Confirm User**).
 4. Buka menu **Authentication > Sign In / Providers** (atau **User Signups**), lalu matikan opsi **Allow new users to sign up** (`off`) agar pendaftaran publik tertutup.
 

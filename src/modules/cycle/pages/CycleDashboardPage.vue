@@ -8,7 +8,7 @@ import {
   Info,
   Users
 } from 'lucide-vue-next'
-import CycleMemberPicker from '@/modules/cycle/components/CycleMemberPicker.vue'
+import MemberSelect from '@/components/common/MemberSelect.vue'
 import CycleStartForm from '@/modules/cycle/components/CycleStartForm.vue'
 import CycleSubNav from '@/modules/cycle/components/CycleSubNav.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -174,7 +174,7 @@ function periodDurationLabel(period: CyclePeriod): string {
         <p>Catatan pribadi untuk memahami pola haid, gejala, dan perkiraan siklus berikutnya.</p>
       </div>
 
-      <CycleMemberPicker
+      <MemberSelect
         :members="householdStore.activeMembers"
         :model-value="cycleStore.memberId"
         @update:model-value="handleMemberChange"

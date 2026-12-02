@@ -125,6 +125,36 @@ export const router = createRouter({
       meta: { title: 'Pengaturan Siklus' }
     },
     {
+      path: '/health',
+      name: 'health',
+      component: () => import('@/modules/health/pages/HealthDashboardPage.vue'),
+      meta: { title: 'Kesehatan Keluarga' }
+    },
+    {
+      path: '/health/vaccinations',
+      name: 'health-vaccinations',
+      component: () => import('@/modules/health/pages/HealthVaccinationsPage.vue'),
+      meta: { title: 'Imunisasi' }
+    },
+    {
+      path: '/health/medications',
+      name: 'health-medications',
+      component: () => import('@/modules/health/pages/HealthMedicationsPage.vue'),
+      meta: { title: 'Obat' }
+    },
+    {
+      path: '/health/measurements',
+      name: 'health-measurements',
+      component: () => import('@/modules/health/pages/HealthMeasurementsPage.vue'),
+      meta: { title: 'Pengukuran' }
+    },
+    {
+      path: '/health/visits',
+      name: 'health-visits',
+      component: () => import('@/modules/health/pages/HealthVisitsPage.vue'),
+      meta: { title: 'Kunjungan' }
+    },
+    {
       path: '/settings',
       name: 'settings',
       component: () => import('@/modules/household/pages/SettingsPage.vue'),

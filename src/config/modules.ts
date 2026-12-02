@@ -1,5 +1,14 @@
 import type { Component } from 'vue'
-import { CalendarDays, ChefHat, Dumbbell, HeartPulse, House, Settings, ShoppingBasket } from 'lucide-vue-next'
+import {
+  CalendarDays,
+  ChefHat,
+  Dumbbell,
+  HeartPulse,
+  House,
+  Settings,
+  ShoppingBasket,
+  Stethoscope
+} from 'lucide-vue-next'
 
 export type ModuleTone = 'peach' | 'mint' | 'lavender' | 'butter' | 'rose'
 
@@ -12,6 +21,8 @@ export interface AppModule {
   tone: ModuleTone
   /** Label pendek untuk bilah navigasi bawah; memakai title bila kosong. */
   navLabel?: string
+  /** false = tetap tampil di Beranda, tetapi tidak masuk bilah bawah (batas 5 item di 320px). */
+  inBottomNav?: boolean
   /** false = tampil sebagai "Segera hadir", tidak bisa dibuka */
   enabled: boolean
 }
@@ -54,6 +65,18 @@ export const modules: AppModule[] = [
     enabled: true
   },
   {
+    key: 'health',
+    title: 'Kesehatan',
+    description: 'Simpan imunisasi, obat, pengukuran, dan kunjungan.',
+    icon: Stethoscope,
+    route: '/health',
+    tone: 'lavender',
+    navLabel: 'Kesehatan',
+    // Bilah bawah sudah memuat lima item; modul ini dibuka dari kartu Beranda.
+    inBottomNav: false,
+    enabled: true
+  },
+  {
     key: 'calendar',
     title: 'Kalender Keluarga',
     description: 'Catat hari-hari penting bersama.',
@@ -78,13 +101,13 @@ export const homeNavItem: NavItem = { key: 'home', label: 'Beranda', icon: House
 export const settingsNavItem: NavItem = { key: 'settings', label: 'Setelan', icon: Settings, route: '/settings' }
 
 /**
- * Bilah bawah: Beranda, modul aktif, Pengaturan.
- * Muat paling banyak 5 item di layar 320px; jika modul aktif lebih dari 3, pindahkan sebagian ke halaman Beranda.
+ * Bilah bawah: Beranda, modul aktif yang ditandai masuk bilah, Pengaturan.
+ * Muat paling banyak 5 item di layar 320px; modul yang tidak masuk bilah tetap tersedia di Beranda.
  */
 export const navItems: NavItem[] = [
   homeNavItem,
   ...modules
-    .filter((m) => m.enabled)
+    .filter((m) => m.enabled && m.inBottomNav !== false)
     .map((m) => ({ key: m.key, label: m.navLabel ?? m.title, icon: m.icon, route: m.route })),
   settingsNavItem
 ]

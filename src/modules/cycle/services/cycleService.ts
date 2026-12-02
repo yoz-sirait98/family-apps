@@ -13,8 +13,30 @@ import {
   type CycleSymptom,
   type CycleWindow
 } from '@/modules/cycle/types/cycle'
+import {
+  ID_MONTHS,
+  ID_WEEKDAYS,
+  addDays,
+  diffDays,
+  formatMediumDate,
+  getTodayIso,
+  isValidIsoDate,
+  parseIsoDate,
+  toIsoDate
+} from '@/utils/date'
 
-const MS_PER_DAY = 86_400_000
+// Tanggal dan format tanggal dipakai bersama modul lain; diekspor ulang agar
+// pemanggil lama (dan pengujian) tetap memakai jalur yang sama.
+export {
+  addDays,
+  diffDays,
+  formatMediumDate,
+  getTodayIso,
+  isValidIsoDate,
+  parseIsoDate,
+  toIsoDate
+}
+
 const MIN_PLAUSIBLE_INTERVAL = 15
 const MAX_PLAUSIBLE_INTERVAL = 90
 const MAX_INTERVALS_USED = 6
@@ -26,91 +48,11 @@ const MAX_PREDICTED_WINDOWS = 3
 /** Dipakai hanya untuk mendeteksi tumpang tindih saat periode lain belum ditutup. */
 const OPEN_PERIOD_ASSUMED_DAYS = 15
 
-const ID_MONTHS = [
-  'Januari',
-  'Februari',
-  'Maret',
-  'April',
-  'Mei',
-  'Juni',
-  'Juli',
-  'Agustus',
-  'September',
-  'Oktober',
-  'November',
-  'Desember'
-] as const
-
-const ID_MONTHS_SHORT = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'Mei',
-  'Jun',
-  'Jul',
-  'Agu',
-  'Sep',
-  'Okt',
-  'Nov',
-  'Des'
-] as const
-
-const ID_WEEKDAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'] as const
-
 export const CYCLE_WEEKDAY_HEADERS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'] as const
 
 function average(values: readonly number[]): number {
   if (values.length === 0) return 0
   return values.reduce((sum, value) => sum + value, 0) / values.length
-}
-
-/** Parse tanggal kalender YYYY-MM-DD ke tengah malam UTC; null bila format atau tanggal tidak valid. */
-export function parseIsoDate(iso: string): number | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
-  if (!match) return null
-  const year = Number(match[1])
-  const month = Number(match[2])
-  const day = Number(match[3])
-  const time = Date.UTC(year, month - 1, day)
-  const date = new Date(time)
-  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
-    return null
-  }
-  return time
-}
-
-export function isValidIsoDate(iso: string): boolean {
-  return parseIsoDate(iso) !== null
-}
-
-export function toIsoDate(time: number): string {
-  const date = new Date(time)
-  const year = date.getUTCFullYear()
-  const month = String(date.getUTCMonth() + 1).padStart(2, '0')
-  const day = String(date.getUTCDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-/** Tanggal hari ini menurut jam lokal pengguna, bukan UTC, agar pergantian hari terasa benar. */
-export function getTodayIso(now: Date = new Date()): string {
-  const year = now.getFullYear()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-export function addDays(iso: string, days: number): string {
-  const time = parseIsoDate(iso)
-  if (time === null) return iso
-  return toIsoDate(time + days * MS_PER_DAY)
-}
-
-export function diffDays(fromIso: string, toIso: string): number {
-  const from = parseIsoDate(fromIso)
-  const to = parseIsoDate(toIso)
-  if (from === null || to === null) return 0
-  return Math.round((to - from) / MS_PER_DAY)
 }
 
 export function sortPeriodsByStart(periods: readonly CyclePeriod[]): CyclePeriod[] {
@@ -417,13 +359,6 @@ export function formatFullDate(iso: string): string {
   const date = new Date(time)
   const weekday = ID_WEEKDAYS[(date.getUTCDay() + 6) % 7]
   return `${weekday}, ${date.getUTCDate()} ${ID_MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`
-}
-
-export function formatMediumDate(iso: string): string {
-  const time = parseIsoDate(iso)
-  if (time === null) return iso
-  const date = new Date(time)
-  return `${date.getUTCDate()} ${ID_MONTHS_SHORT[date.getUTCMonth()]} ${date.getUTCFullYear()}`
 }
 
 export function formatDateRange(startIso: string, endIso: string): string {

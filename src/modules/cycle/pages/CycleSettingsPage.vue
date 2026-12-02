@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { Info, Save, Users } from 'lucide-vue-next'
-import CycleMemberPicker from '@/modules/cycle/components/CycleMemberPicker.vue'
+import MemberSelect from '@/components/common/MemberSelect.vue'
 import CycleSubNav from '@/modules/cycle/components/CycleSubNav.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
@@ -100,7 +100,7 @@ async function saveSettings(): Promise<void> {
         <p>Atur perkiraan awal dan pilih anggota keluarga yang siklusnya dicatat.</p>
       </div>
 
-      <CycleMemberPicker
+      <MemberSelect
         :members="householdStore.activeMembers"
         :model-value="cycleStore.memberId"
         @update:model-value="handleMemberChange"

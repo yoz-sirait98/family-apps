@@ -1,14 +1,19 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import type { FamilyMember } from '@/modules/household/types/household'
 
-const props = defineProps<{
-  members: FamilyMember[]
-  modelValue: string | null
-}>()
+const props = withDefaults(
+  defineProps<{
+    members: FamilyMember[]
+    modelValue: string | null
+    label?: string
+  }>(),
+  { label: 'Untuk' }
+)
 
 const emit = defineEmits<{ 'update:modelValue': [memberId: string] }>()
 
+const selectId = useId()
 const activeMembers = computed(() => props.members.filter((member) => member.isActive))
 const singleMember = computed(() => (activeMembers.value.length === 1 ? activeMembers.value[0]! : null))
 
@@ -20,18 +25,13 @@ function onChange(event: Event): void {
 <template>
   <div class="member-picker">
     <template v-if="singleMember">
-      <span class="member-picker__label">Untuk</span>
+      <span class="member-picker__label">{{ label }}</span>
       <span class="member-picker__single">{{ singleMember.displayName }}</span>
     </template>
 
     <template v-else>
-      <label class="member-picker__label" for="cycle-member">Untuk</label>
-      <select
-        id="cycle-member"
-        class="member-picker__select"
-        :value="modelValue ?? ''"
-        @change="onChange"
-      >
+      <label class="member-picker__label" :for="selectId">{{ label }}</label>
+      <select :id="selectId" class="member-picker__select" :value="modelValue ?? ''" @change="onChange">
         <option v-for="member in activeMembers" :key="member.id" :value="member.id">
           {{ member.displayName }}
         </option>
