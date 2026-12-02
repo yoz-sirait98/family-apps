@@ -34,6 +34,10 @@ Fitur yang sudah aktif pada tahap ini:
   - Obat dengan dosis, frekuensi, periode, dan tombol "Hentikan" yang menyimpan riwayat alih-alih menghapus.
   - Pengukuran berat, tinggi, tekanan darah, dan suhu; kunjungan dokter dengan hasil dan kontrol lanjutan.
   - Semua catatan terikat ke anggota dan keluarga, dengan RLS pada migration 009.
+- Modul Daftar Belanja (`/#/shopping`, dibuka dari kartu Beranda dan pintasan tab Dapur):
+  - Pengelolaan multi-daftar belanja per toko atau waktu (misalnya pasar mingguan, supermarket, apotek) dengan status aktif dan riwayat selesai.
+  - Checklist ramah satu tangan yang dikelompokkan per kategori lorong, input satuan maupun tempel banyak baris sekaligus, penugasan anggota keluarga, serta perkiraan harga opsional dalam Rupiah bulat.
+  - Integrasi dua arah dengan Resep (mengirim bahan yang belum ada di stok kulkas ke daftar belanja) dan Kulkas & Stok (memindahkan bahan pangan yang sudah dibeli secara atomik dan idempoten melalui RPC `restock_shopping_items_to_pantry` pada migration 010).
 
 ## Persiapan Database & Akun Pemilik di Supabase
 
@@ -48,6 +52,7 @@ Fitur yang sudah aktif pada tahap ini:
    - `supabase/migrations/007_workout_module.sql` (verifikasi opsional: `supabase/verification/007_verify.sql`)
    - `supabase/migrations/008_cycle_module.sql` (verifikasi opsional: `supabase/verification/008_verify.sql`)
    - `supabase/migrations/009_health_module.sql` (verifikasi opsional: `supabase/verification/009_verify.sql`)
+   - `supabase/migrations/010_shopping_module.sql` (verifikasi opsional: `supabase/verification/010_verify.sql`)
 3. Buka menu **Authentication > Users**, lalu klik **Add user > Create new user** untuk membuat satu akun pemilik (isi email, kata sandi, dan centang **Auto Confirm User**).
 4. Buka menu **Authentication > Sign In / Providers** (atau **User Signups**), lalu matikan opsi **Allow new users to sign up** (`off`) agar pendaftaran publik tertutup.
 

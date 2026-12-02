@@ -1,21 +1,29 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { ChefHat, Refrigerator, Sparkles } from 'lucide-vue-next'
+import { ChefHat, Refrigerator, ShoppingBasket, Sparkles } from 'lucide-vue-next'
 import { useHouseholdStore } from '@/modules/household/stores/household'
 import { usePantryStore } from '@/modules/pantry/stores/pantry'
+import { useShoppingStore } from '@/modules/shopping/stores/shopping'
 
 const route = useRoute()
 const householdStore = useHouseholdStore()
 const pantryStore = usePantryStore()
+const shoppingStore = useShoppingStore()
 
 onMounted(() => {
-  if (householdStore.family?.id && !pantryStore.loaded && !pantryStore.loading) {
-    void pantryStore.loadAvailable()
+  if (householdStore.family?.id) {
+    if (!pantryStore.loaded && !pantryStore.loading) {
+      void pantryStore.loadAvailable()
+    }
+    if (!shoppingStore.loaded && !shoppingStore.loading) {
+      void shoppingStore.ensureLoaded()
+    }
   }
 })
 
 const urgentCount = computed(() => pantryStore.urgentItems.length)
+const shoppingUncheckedCount = computed(() => shoppingStore.totalUncheckedActiveCount)
 
 const tabs = computed(() => [
   {
@@ -24,7 +32,9 @@ const tabs = computed(() => [
     to: '/recipes',
     icon: ChefHat,
     active: route.name === 'recipes' || route.path === '/recipes',
-    badge: 0
+    badge: 0,
+    badgeTone: 'danger' as const,
+    badgeLabel: ''
   },
   {
     key: 'pantry',
@@ -32,7 +42,19 @@ const tabs = computed(() => [
     to: '/recipes/pantry',
     icon: Refrigerator,
     active: route.name === 'recipes-pantry' || route.path === '/recipes/pantry',
-    badge: urgentCount.value
+    badge: urgentCount.value,
+    badgeTone: 'danger' as const,
+    badgeLabel: `${urgentCount.value} bahan perlu perhatian`
+  },
+  {
+    key: 'shopping',
+    label: 'Belanja',
+    to: '/shopping',
+    icon: ShoppingBasket,
+    active: route.name === 'shopping' || route.path.startsWith('/shopping'),
+    badge: shoppingUncheckedCount.value,
+    badgeTone: 'primary' as const,
+    badgeLabel: `${shoppingUncheckedCount.value} barang belum dibeli`
   },
   {
     key: 'ai',
@@ -40,13 +62,15 @@ const tabs = computed(() => [
     to: '/recipes/ai',
     icon: Sparkles,
     active: route.name === 'recipes-ai' || route.path === '/recipes/ai',
-    badge: 0
+    badge: 0,
+    badgeTone: 'danger' as const,
+    badgeLabel: ''
   }
 ])
 </script>
 
 <template>
-  <nav class="kitchen-tabs" aria-label="Navigasi dapur dan AI resep">
+  <nav class="kitchen-tabs" aria-label="Navigasi dapur, belanja, dan AI resep">
     <RouterLink
       v-for="tab in tabs"
       :key="tab.key"
@@ -60,7 +84,8 @@ const tabs = computed(() => [
       <span
         v-if="tab.badge > 0"
         class="kitchen-tab__badge"
-        :aria-label="`${tab.badge} bahan perlu perhatian`"
+        :class="{ 'kitchen-tab__badge--primary': tab.badgeTone === 'primary' }"
+        :aria-label="tab.badgeLabel"
       >
         {{ tab.badge }}
       </span>
@@ -71,7 +96,7 @@ const tabs = computed(() => [
 <style scoped>
 .kitchen-tabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-1);
   padding: var(--space-1);
   margin-bottom: var(--space-5);
@@ -121,10 +146,15 @@ const tabs = computed(() => [
   border-radius: var(--radius-pill);
 }
 
+.kitchen-tab__badge--primary {
+  background: var(--color-primary-strong);
+}
+
 @media (min-width: 640px) {
   .kitchen-tabs {
     display: inline-grid;
-    min-width: 24rem;
+    grid-template-columns: repeat(4, auto);
+    min-width: 28rem;
   }
 
   .kitchen-tab {

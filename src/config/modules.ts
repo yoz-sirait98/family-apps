@@ -77,21 +77,24 @@ export const modules: AppModule[] = [
     enabled: true
   },
   {
+    key: 'shopping',
+    title: 'Daftar Belanja',
+    description: 'Susun belanjaan per toko, perkiraan harga, dan stok kulkas.',
+    icon: ShoppingBasket,
+    route: '/shopping',
+    tone: 'butter',
+    navLabel: 'Belanja',
+    // Bilah bawah dibatasi lima item di layar 320px; dibuka dari Beranda dan area Dapur.
+    inBottomNav: false,
+    enabled: true
+  },
+  {
     key: 'calendar',
     title: 'Kalender Keluarga',
     description: 'Catat hari-hari penting bersama.',
     icon: CalendarDays,
     route: '/calendar',
     tone: 'lavender',
-    enabled: false
-  },
-  {
-    key: 'shopping',
-    title: 'Daftar Belanja',
-    description: 'Ingat apa saja yang perlu dibeli.',
-    icon: ShoppingBasket,
-    route: '/shopping',
-    tone: 'butter',
     enabled: false
   }
 ]

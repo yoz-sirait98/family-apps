@@ -6,6 +6,7 @@ import {
   Plus,
   Refrigerator,
   Search,
+  ShoppingBasket,
   Sparkles,
   Trash2,
   X
@@ -18,6 +19,7 @@ import LoadingState from '@/components/common/LoadingState.vue'
 import KitchenSubNav from '@/modules/recipes/components/KitchenSubNav.vue'
 import { useToast } from '@/composables/useToast'
 import { useHouseholdStore } from '@/modules/household/stores/household'
+import { useShoppingStore } from '@/modules/shopping/stores/shopping'
 import {
   formatExpiryBadge,
   getExpiryUrgency,
@@ -43,6 +45,7 @@ import { isBrowserOffline } from '@/services/aiService'
 
 const householdStore = useHouseholdStore()
 const pantryStore = usePantryStore()
+const shoppingStore = useShoppingStore()
 const toast = useToast()
 
 const searchQuery = ref('')
@@ -251,6 +254,23 @@ async function handleMarkDone(item: PantryItem, status: 'consumed' | 'discarded'
     )
   } catch (err) {
     toast.error(err instanceof Error ? err.message : 'Gagal memperbarui status bahan.')
+  } finally {
+    busyItemId.value = null
+  }
+}
+
+async function handleQuickBuyAgain(item: PantryItem): Promise<void> {
+  busyItemId.value = item.id
+  try {
+    const { list } = await shoppingStore.quickAddOrCreateList({
+      name: item.name,
+      category: item.category,
+      quantity: item.quantity !== null && item.quantity > 0 ? item.quantity : null,
+      unit: item.unit
+    })
+    toast.success(`"${item.name}" ditambahkan ke daftar "${list.title}".`)
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : 'Gagal menambahkan bahan ke daftar belanja.')
   } finally {
     busyItemId.value = null
   }
@@ -591,6 +611,17 @@ async function handleMarkDone(item: PantryItem, status: 'consumed' | 'discarded'
               {{ cond.label }}
             </option>
           </select>
+
+          <button
+            type="button"
+            class="btn-mini"
+            :disabled="busyItemId === item.id"
+            :aria-label="`Masukkan ${item.name} ke daftar belanja`"
+            @click="handleQuickBuyAgain(item)"
+          >
+            <ShoppingBasket :size="16" aria-hidden="true" />
+            <span>Beli lagi</span>
+          </button>
 
           <button
             type="button"
@@ -971,7 +1002,7 @@ async function handleMarkDone(item: PantryItem, status: 'consumed' | 'discarded'
 
 .condition-select {
   flex: 1 1 9rem;
-  min-height: 2.35rem;
+  min-height: var(--touch-target);
   font-size: var(--text-sm);
 }
 
@@ -980,7 +1011,7 @@ async function handleMarkDone(item: PantryItem, status: 'consumed' | 'discarded'
   align-items: center;
   justify-content: center;
   gap: var(--space-1);
-  min-height: 2.35rem;
+  min-height: var(--touch-target);
   padding: 0 var(--space-3);
   font-size: var(--text-xs);
   font-weight: 600;

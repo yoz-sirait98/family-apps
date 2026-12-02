@@ -12,6 +12,7 @@ import {
   Pencil,
   Plus,
   RotateCcw,
+  ShoppingBasket,
   Sun,
   Trash2,
   Users
@@ -20,8 +21,10 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
+import AddRecipeToShoppingModal from '@/modules/shopping/components/AddRecipeToShoppingModal.vue'
 import { useToast } from '@/composables/useToast'
 import { useHouseholdStore } from '@/modules/household/stores/household'
+import { usePantryStore } from '@/modules/pantry/stores/pantry'
 import {
   buildIngredientsClipboardText,
   formatKitchenNumber,
@@ -36,6 +39,8 @@ import {
   type RecipeDetail,
   type RecipeIngredient
 } from '@/modules/recipes/types/recipe'
+import { useShoppingStore } from '@/modules/shopping/stores/shopping'
+import type { SaveShoppingItemInput } from '@/modules/shopping/types/shopping'
 
 interface WakeLockSentinelLike {
   released: boolean
@@ -54,7 +59,9 @@ const MULTIPLIER_PRESETS = [0.5, 1, 2, 3] as const
 const route = useRoute()
 const router = useRouter()
 const householdStore = useHouseholdStore()
+const pantryStore = usePantryStore()
 const recipesStore = useRecipesStore()
+const shoppingStore = useShoppingStore()
 const toast = useToast()
 
 const recipe = ref<RecipeDetail | null>(null)
@@ -64,6 +71,8 @@ const errorMessage = ref<string | null>(null)
 const togglingFavorite = ref(false)
 const confirmDeleteOpen = ref(false)
 const deleting = ref(false)
+const addToShoppingOpen = ref(false)
+const addingToShopping = ref(false)
 
 const checkedIngredientIds = ref<Set<string>>(new Set())
 const checkedStepIds = ref<Set<string>>(new Set())
@@ -282,6 +291,43 @@ async function handleCopyIngredients(): Promise<void> {
     toast.success('Daftar bahan disalin ke papan klip.')
   } catch {
     toast.error('Gagal menyalin daftar bahan.')
+  }
+}
+
+async function openAddToShopping(): Promise<void> {
+  if (!recipe.value) return
+  if (householdStore.family?.id) {
+    await Promise.allSettled([
+      !pantryStore.loaded && !pantryStore.loading ? pantryStore.loadAvailable() : Promise.resolve(),
+      shoppingStore.ensureLoaded()
+    ])
+  }
+  addToShoppingOpen.value = true
+}
+
+async function handleAddToShoppingSubmit(payload: {
+  targetListId: string | null
+  newListTitle: string
+  items: SaveShoppingItemInput[]
+}): Promise<void> {
+  addingToShopping.value = true
+  try {
+    if (payload.targetListId) {
+      await shoppingStore.addItemsToList(payload.targetListId, payload.items)
+      addToShoppingOpen.value = false
+      toast.success(`${payload.items.length} bahan dimasukkan ke daftar belanja.`)
+    } else {
+      const created = await shoppingStore.createListWithItems(
+        { title: payload.newListTitle },
+        payload.items
+      )
+      addToShoppingOpen.value = false
+      toast.success(`Daftar "${created.title}" dibuat dengan ${payload.items.length} bahan.`)
+    }
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : 'Gagal memasukkan bahan ke daftar belanja.')
+  } finally {
+    addingToShopping.value = false
   }
 }
 
@@ -519,15 +565,26 @@ async function handleConfirmDelete(): Promise<void> {
               <p class="recipe-detail__panel-hint">Centang bahan yang sudah siap di meja dapur.</p>
             </div>
 
-            <button
-              type="button"
-              class="btn-app btn-app--ghost recipe-detail__copy-btn"
-              @click="handleCopyIngredients"
-            >
-              <Check v-if="copiedRecently" :size="16" aria-hidden="true" />
-              <ClipboardCopy v-else :size="16" aria-hidden="true" />
-              <span>{{ copiedRecently ? 'Tersalin' : 'Salin bahan' }}</span>
-            </button>
+            <div class="recipe-detail__panel-actions">
+              <button
+                type="button"
+                class="btn-app btn-app--soft recipe-detail__copy-btn"
+                @click="openAddToShopping"
+              >
+                <ShoppingBasket :size="16" aria-hidden="true" />
+                <span>Ke Belanja</span>
+              </button>
+
+              <button
+                type="button"
+                class="btn-app btn-app--ghost recipe-detail__copy-btn"
+                @click="handleCopyIngredients"
+              >
+                <Check v-if="copiedRecently" :size="16" aria-hidden="true" />
+                <ClipboardCopy v-else :size="16" aria-hidden="true" />
+                <span>{{ copiedRecently ? 'Tersalin' : 'Salin bahan' }}</span>
+              </button>
+            </div>
           </div>
 
           <div
@@ -666,6 +723,20 @@ async function handleConfirmDelete(): Promise<void> {
         <p>{{ recipe.notes }}</p>
       </section>
     </template>
+
+    <AddRecipeToShoppingModal
+      v-if="recipe"
+      :open="addToShoppingOpen"
+      :recipe-id="recipe.id"
+      :recipe-title="recipe.title"
+      :scale-factor="scaleFactor"
+      :ingredients="recipe.ingredients"
+      :available-pantry-items="pantryStore.items"
+      :active-lists="shoppingStore.activeLists"
+      :saving="addingToShopping"
+      @close="addToShoppingOpen = false"
+      @submit="handleAddToShoppingSubmit"
+    />
 
     <ConfirmDialog
       :open="confirmDeleteOpen"
@@ -835,6 +906,12 @@ async function handleConfirmDelete(): Promise<void> {
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
+}
+
+.recipe-detail__panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .recipe-detail__copy-btn {

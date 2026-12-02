@@ -203,6 +203,9 @@ describe('Recipes interactive UI flow', () => {
       routes: [
         { path: '/recipes', name: 'recipes', component: RecipesDashboardPage },
         { path: '/recipes/new', name: 'recipe-create', component: RecipeEditorPage },
+        { path: '/recipes/pantry', name: 'recipes-pantry', component: { template: '<div>Kulkas</div>' } },
+        { path: '/recipes/ai', name: 'recipes-ai', component: { template: '<div>AI</div>' } },
+        { path: '/shopping', name: 'shopping', component: { template: '<div>Belanja</div>' } },
         { path: '/recipes/:id', name: 'recipe-detail', component: RecipeDetailPage },
         { path: '/recipes/:id/edit', name: 'recipe-edit', component: RecipeEditorPage }
       ]

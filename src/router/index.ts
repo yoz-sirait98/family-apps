@@ -155,6 +155,18 @@ export const router = createRouter({
       meta: { title: 'Kunjungan' }
     },
     {
+      path: '/shopping',
+      name: 'shopping',
+      component: () => import('@/modules/shopping/pages/ShoppingListsPage.vue'),
+      meta: { title: 'Daftar Belanja' }
+    },
+    {
+      path: '/shopping/:id',
+      name: 'shopping-detail',
+      component: () => import('@/modules/shopping/pages/ShoppingListDetailPage.vue'),
+      meta: { title: 'Detail Daftar Belanja' }
+    },
+    {
       path: '/settings',
       name: 'settings',
       component: () => import('@/modules/household/pages/SettingsPage.vue'),
