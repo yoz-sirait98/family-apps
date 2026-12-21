@@ -38,6 +38,10 @@ Fitur yang sudah aktif pada tahap ini:
   - Pengelolaan multi-daftar belanja per toko atau waktu (misalnya pasar mingguan, supermarket, apotek) dengan status aktif dan riwayat selesai.
   - Checklist ramah satu tangan yang dikelompokkan per kategori lorong, input satuan maupun tempel banyak baris sekaligus, penugasan anggota keluarga, serta perkiraan harga opsional dalam Rupiah bulat.
   - Integrasi dua arah dengan Resep (mengirim bahan yang belum ada di stok kulkas ke daftar belanja) dan Kulkas & Stok (memindahkan bahan pangan yang sudah dibeli secara atomik dan idempoten melalui RPC `restock_shopping_items_to_pantry` pada migration 010).
+- Modul Kereta KRL (`/#/krl`, dibuka dari kartu Beranda):
+  - Pencarian keberangkatan Commuter Line Jabodetabek dari stasiun asal ke tujuan untuk tanggal dan jam mulai tertentu, berisi perjalanan langsung maupun 1 transit dengan jeda minimal 5 menit beserta tautan rute tiap rangkaian.
+  - Halaman jalur (`/#/krl/line/:routeId`) menampilkan urutan stasiun rute utama dan variasi pola perjalanan; halaman rangkaian (`/#/krl/trip/:tripId`) menampilkan urutan perhentian beserta jamnya.
+  - Rute tersimpan per keluarga pada tabel `krl_favorite_routes` (migration 011) lengkap dengan perkiraan keberangkatan berikutnya. Data jadwal dibundel dari GTFS Open-KRL v0.1.0 (lisensi CC BY 4.0, atribusi di `src/modules/krl/data/NOTICE.md`) untuk hari kerja Senin–Jumat, dan perhitungannya tetap dapat dipakai offline.
 
 ## Persiapan Database & Akun Pemilik di Supabase
 
@@ -53,6 +57,7 @@ Fitur yang sudah aktif pada tahap ini:
    - `supabase/migrations/008_cycle_module.sql` (verifikasi opsional: `supabase/verification/008_verify.sql`)
    - `supabase/migrations/009_health_module.sql` (verifikasi opsional: `supabase/verification/009_verify.sql`)
    - `supabase/migrations/010_shopping_module.sql` (verifikasi opsional: `supabase/verification/010_verify.sql`)
+   - `supabase/migrations/011_krl_module.sql` (verifikasi opsional: `supabase/verification/011_verify.sql`)
 3. Buka menu **Authentication > Users**, lalu klik **Add user > Create new user** untuk membuat satu akun pemilik (isi email, kata sandi, dan centang **Auto Confirm User**).
 4. Buka menu **Authentication > Sign In / Providers** (atau **User Signups**), lalu matikan opsi **Allow new users to sign up** (`off`) agar pendaftaran publik tertutup.
 
@@ -98,4 +103,4 @@ Workflow `.github/workflows/deploy.yml` menjalankan pemeriksaan tipe, lint, unit
 
 ## Perilaku Offline PWA
 
-Pada tahap ini service worker hanya menyimpan cache untuk app shell (HTML, CSS, JS, font, dan ikon). Seluruh permintaan ke domain Supabase diatur `NetworkOnly` agar data keluarga yang bersifat privat tidak disimpan sembarangan di cache browser. Antrean tulis offline belum diaktifkan pada fase ini.
+Pada tahap ini service worker hanya menyimpan cache untuk app shell (HTML, CSS, JS, font, dan ikon), termasuk berkas data jadwal KRL yang memang publik, sehingga pencarian jadwal KRL tetap berjalan offline. Seluruh permintaan ke domain Supabase diatur `NetworkOnly` agar data keluarga yang bersifat privat tidak disimpan sembarangan di cache browser, jadi rute KRL tersimpan tetap memerlukan koneksi ke Supabase. Antrean tulis offline belum diaktifkan pada fase ini.

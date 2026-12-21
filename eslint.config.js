@@ -60,8 +60,8 @@ export default tseslint.config(
     }
   },
   {
-    files: ['**/*.js', 'vite.config.ts', 'vitest.config.ts'],
-    languageOptions: { globals: { process: 'readonly' } }
+    files: ['**/*.js', 'scripts/**/*.mjs', 'vite.config.ts', 'vitest.config.ts'],
+    languageOptions: { globals: { process: 'readonly', console: 'readonly' } }
   },
   {
     files: ['supabase/functions/**/*.ts'],

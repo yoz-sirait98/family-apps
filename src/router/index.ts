@@ -167,6 +167,24 @@ export const router = createRouter({
       meta: { title: 'Detail Daftar Belanja' }
     },
     {
+      path: '/krl',
+      name: 'krl',
+      component: () => import('@/modules/krl/pages/KrlDashboardPage.vue'),
+      meta: { title: 'Kereta KRL' }
+    },
+    {
+      path: '/krl/line/:routeId',
+      name: 'krl-line',
+      component: () => import('@/modules/krl/pages/KrlLinePage.vue'),
+      meta: { title: 'Rute KRL' }
+    },
+    {
+      path: '/krl/trip/:tripId',
+      name: 'krl-trip',
+      component: () => import('@/modules/krl/pages/KrlTripPage.vue'),
+      meta: { title: 'Rangkaian KRL' }
+    },
+    {
       path: '/settings',
       name: 'settings',
       component: () => import('@/modules/household/pages/SettingsPage.vue'),

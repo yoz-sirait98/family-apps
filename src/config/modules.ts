@@ -7,10 +7,11 @@ import {
   House,
   Settings,
   ShoppingBasket,
-  Stethoscope
+  Stethoscope,
+  TrainFront
 } from 'lucide-vue-next'
 
-export type ModuleTone = 'peach' | 'mint' | 'lavender' | 'butter' | 'rose'
+export type ModuleTone = 'peach' | 'mint' | 'lavender' | 'butter' | 'rose' | 'sky'
 
 export interface AppModule {
   key: string
@@ -85,6 +86,17 @@ export const modules: AppModule[] = [
     tone: 'butter',
     navLabel: 'Belanja',
     // Bilah bawah dibatasi lima item di layar 320px; dibuka dari Beranda dan area Dapur.
+    inBottomNav: false,
+    enabled: true
+  },
+  {
+    key: 'krl',
+    title: 'Kereta KRL',
+    description: 'Cari jadwal, lihat rute, dan simpan perjalanan Commuter Line.',
+    icon: TrainFront,
+    route: '/krl',
+    tone: 'sky',
+    // Bilah bawah dibatasi lima item di layar 320px; dibuka dari kartu Beranda.
     inBottomNav: false,
     enabled: true
   },
