@@ -185,6 +185,12 @@ export const router = createRouter({
       meta: { title: 'Rangkaian KRL' }
     },
     {
+      path: '/makeup',
+      name: 'makeup',
+      component: () => import('@/modules/makeup/pages/MakeupPage.vue'),
+      meta: { title: 'Koleksi Makeup' }
+    },
+    {
       path: '/settings',
       name: 'settings',
       component: () => import('@/modules/household/pages/SettingsPage.vue'),

@@ -5,6 +5,7 @@ import {
   Dumbbell,
   HeartPulse,
   House,
+  Palette,
   Settings,
   ShoppingBasket,
   Stethoscope,
@@ -96,6 +97,17 @@ export const modules: AppModule[] = [
     icon: TrainFront,
     route: '/krl',
     tone: 'sky',
+    // Bilah bawah dibatasi lima item di layar 320px; dibuka dari kartu Beranda.
+    inBottomNav: false,
+    enabled: true
+  },
+  {
+    key: 'makeup',
+    title: 'Koleksi Makeup',
+    description: 'Catat kedaluwarsa, batas pakai 12M setelah dibuka, dan scan foto produk.',
+    icon: Palette,
+    route: '/makeup',
+    tone: 'rose',
     // Bilah bawah dibatasi lima item di layar 320px; dibuka dari kartu Beranda.
     inBottomNav: false,
     enabled: true

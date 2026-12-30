@@ -676,6 +676,45 @@ async function loadKnownExerciseMap(
   }
 }
 
+const VALID_MAKEUP_CATEGORIES = new Set([
+  'face',
+  'lip',
+  'eye',
+  'cheek',
+  'skincare',
+  'sunscreen',
+  'fragrance',
+  'tool',
+  'other'
+])
+
+const MAKEUP_SCAN_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    brand: { type: 'STRING', nullable: true },
+    productName: { type: 'STRING', nullable: true },
+    shade: { type: 'STRING', nullable: true },
+    category: {
+      type: 'STRING',
+      enum: ['face', 'lip', 'eye', 'cheek', 'skincare', 'sunscreen', 'fragrance', 'tool', 'other']
+    },
+    paoMonths: { type: 'INTEGER', nullable: true },
+    expiresAt: { type: 'STRING', nullable: true },
+    batchCode: { type: 'STRING', nullable: true },
+    ocrNotes: { type: 'STRING', nullable: true }
+  },
+  required: ['category']
+}
+
+function normalizeIsoDateString(val: unknown): string | null {
+  if (typeof val !== 'string') return null
+  const trimmed = val.trim()
+  if (!DATE_ISO_REGEX.test(trimmed)) return null
+  const parsed = Date.parse(`${trimmed}T00:00:00Z`)
+  if (Number.isNaN(parsed)) return null
+  return trimmed
+}
+
 // =====================================================================
 // 4. Action Registry & Usage Logging
 // =====================================================================
@@ -1174,6 +1213,94 @@ const actionHandlers: Record<string, ActionHandler> = {
 
     return {
       data: { plan },
+      model: result.model,
+      inputTokens: result.inputTokens,
+      outputTokens: result.outputTokens
+    }
+  },
+
+  'makeup.scan_product': async ({ payload }) => {
+    const rawImages = Array.isArray(payload.images)
+      ? payload.images.slice(0, 2)
+      : payload.image
+        ? [payload.image]
+        : []
+
+    const images: GeminiInlineImage[] = []
+    for (const candidate of rawImages) {
+      const sanitized = sanitizeImageInput(candidate)
+      if (sanitized) images.push(sanitized)
+    }
+
+    if (images.length === 0) {
+      throw new GeminiProviderError(
+        'Unggah minimal 1 foto kemasan produk makeup terlebih dahulu.',
+        'INVALID_PAYLOAD',
+        400
+      )
+    }
+
+    const hintText =
+      typeof payload.hintText === 'string' ? payload.hintText.trim().slice(0, 300) : ''
+
+    const userPrompt = [
+      `Analisis ${images.length} foto kemasan produk kosmetik/makeup/skincare ini dan ekstrak informasinya untuk formulir pencatatan.`,
+      hintText ? `Catatan tambahan dari pengguna: ${hintText}` : null,
+      'Aturan ekstraksi:',
+      '- brand: nama merek resmi sesuai kemasan (mis. Maybelline, Wardah, Somethinc, Dior). Kosongkan (null) jika tidak terbaca.',
+      '- productName: nama lengkap produk tanpa mengulang nama merek jika memungkinkan (mis. Fit Me Matte + Poreless Foundation, Velvet Matte Lip Mousse).',
+      '- shade: nama/nomor shade, warna, atau varian jika terlihat (mis. 128 Warm Nude, 03 Peach).',
+      '- category: pilih paling tepat dari face, lip, eye, cheek, skincare, sunscreen, fragrance, tool, other.',
+      '- paoMonths: angka bulan dari simbol toples terbuka PAO (Period After Opening) seperti 6M -> 6, 12M -> 12, 24M -> 24. Isi null jika simbol PAO tidak terlihat di foto.',
+      '- expiresAt: tanggal kedaluwarsa (EXP / ED / Best Before / Use By) dalam format YYYY-MM-DD. Jika hanya tertera bulan dan tahun (mis. EXP 05/2028 atau 2028.05), gunakan hari terakhir bulan tersebut (mis. 2028-05-31). JANGAN masukkan tanggal produksi (MFG / PD / PRD) ke expiresAt; bila hanya ada MFG, biarkan expiresAt = null dan catat di ocrNotes.',
+      '- batchCode: kode batch/lot jika terlihat jelas, selain itu null.',
+      '- ocrNotes: ringkasan singkat (1-2 kalimat bahasa Indonesia) mengenai apa yang berhasil dibaca dan bagian mana yang belum terlihat di sisi kemasan pada foto agar pengguna bisa memeriksa atau melengkapinya.'
+    ]
+      .filter(Boolean)
+      .join('\n')
+
+    const result = await generateGeminiJson<{
+      brand?: unknown
+      productName?: unknown
+      shade?: unknown
+      category?: unknown
+      paoMonths?: unknown
+      expiresAt?: unknown
+      batchCode?: unknown
+      ocrNotes?: unknown
+    }>({
+      systemInstruction:
+        'Anda adalah asisten OCR kemasan kosmetik, makeup, dan skincare yang teliti. Jangan menebak merek, nama produk, angka PAO, atau tanggal kedaluwarsa jika tidak benar-benar terbaca pada foto; lebih baik isi null dan jelaskan singkat di ocrNotes agar pengguna melengkapi.',
+      userPrompt,
+      images,
+      responseSchema: MAKEUP_SCAN_SCHEMA,
+      temperature: 0.15
+    })
+
+    const rawPao = result.data.paoMonths
+    const paoMonths =
+      typeof rawPao === 'number' && Number.isFinite(rawPao) && rawPao >= 1 && rawPao <= 120
+        ? Math.round(rawPao)
+        : null
+
+    const category =
+      typeof result.data.category === 'string' && VALID_MAKEUP_CATEGORIES.has(result.data.category)
+        ? result.data.category
+        : 'other'
+
+    return {
+      data: {
+        draft: {
+          brand: asNullableString(result.data.brand)?.slice(0, 120) ?? null,
+          productName: asNullableString(result.data.productName)?.slice(0, 180) ?? null,
+          shade: asNullableString(result.data.shade)?.slice(0, 120) ?? null,
+          category,
+          paoMonths,
+          expiresAt: normalizeIsoDateString(result.data.expiresAt),
+          batchCode: asNullableString(result.data.batchCode)?.slice(0, 60) ?? null,
+          ocrNotes: asNullableString(result.data.ocrNotes)?.slice(0, 400) ?? null
+        }
+      },
       model: result.model,
       inputTokens: result.inputTokens,
       outputTokens: result.outputTokens
